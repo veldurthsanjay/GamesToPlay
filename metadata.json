@@ -1,0 +1,6 @@
+{
+  "name": "GamesToPlay",
+  "description": "Play free online games instantly at GamesToPlay. Enjoy brain games, typing tests, word puzzles, and casual arcade challenges with no downloads or registration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

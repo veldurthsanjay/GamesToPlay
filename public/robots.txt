@@ -1,0 +1,57 @@
+# GamesToPlay (https://gamestoplay.online) — Search & AI Discovery Policy
+# Public games, categories, sitemap, llms.txt, and games-catalog.json are open to verified
+# search indexers and user-triggered retrieval fetchers. Private device-only utility routes
+# (/favourites, /recently-played, /my-statistics, /settings) remain disallowed everywhere.
+
+# Verified Traditional & AI-Powered Search Indexers
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: PerplexityBot
+User-agent: Claude-SearchBot
+User-agent: DuckDuckBot
+User-agent: DuckAssistBot
+User-agent: Bravebot
+User-agent: YouBot
+User-agent: Applebot
+Allow: /
+Disallow: /favourites
+Disallow: /recently-played
+Disallow: /my-statistics
+Disallow: /settings
+
+# Verified User-Triggered Real-Time Retrieval Fetchers
+User-agent: ChatGPT-User
+User-agent: Perplexity-User
+User-agent: Claude-User
+Allow: /
+Disallow: /favourites
+Disallow: /recently-played
+Disallow: /my-statistics
+Disallow: /settings
+
+# Google Gemini Grounding Token (separate from Googlebot / AI Overviews)
+User-agent: Google-Extended
+Allow: /
+Disallow: /favourites
+Disallow: /recently-played
+Disallow: /my-statistics
+Disallow: /settings
+
+# Foundation-Model Training-Only Crawlers
+# Disallowing pure training scrapers does NOT affect search indexing or citations in
+# ChatGPT Search (OAI-SearchBot), Claude Search (Claude-SearchBot), or Google Search (Googlebot).
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+Disallow: /
+
+# Default policy for all other legitimate crawlers (e.g. regional search engines)
+User-agent: *
+Allow: /
+Disallow: /favourites
+Disallow: /recently-played
+Disallow: /my-statistics
+Disallow: /settings
+
+Sitemap: https://gamestoplay.online/sitemap.xml

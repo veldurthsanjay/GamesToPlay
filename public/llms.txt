@@ -1,0 +1,76 @@
+# GamesToPlay
+
+> Free instant HTML5 browser gaming platform at https://gamestoplay.online offering 113 playable games across 45 curated collections with zero downloads, zero registration, and local on-device score storage.
+
+## Platform Facts
+- **Official URL**: https://gamestoplay.online/
+- **Playable Library**: 113 original browser games (no placeholders, no external embeds)
+- **Cost & Access**: 100% free, instant play in browser, no downloads, no plugins, no login required
+- **Supported Devices**: Desktop, Chromebook, Tablet, and Mobile (Keyboard, Mouse, and Touch controls)
+- **Offline Play**: 20 Service-Worker-verified offline games at https://gamestoplay.online/offline-games
+- **Local 2-Player**: 11 same-device multiplayer games at https://gamestoplay.online/2-player-games
+- **Daily Challenges**: 9 synchronized daily puzzles with streak tracking at https://gamestoplay.online/daily-games
+- **Privacy & Safety**: Scores, favourites, and streaks stay in local browser storage; zero keystroke logging; no chat rooms; separate opt-in analytics and advertising consent; advertising disabled by default and suppressed on child-directed pages and automated crawlers
+
+## Direct Answers to Common Player Questions
+- **Where to play free online games without downloading or signing up**: [https://gamestoplay.online/games](https://gamestoplay.online/games) (113 instant HTML5 games)
+- **Featured & classic browser games to play right now**: [https://gamestoplay.online/popular-games](https://gamestoplay.online/popular-games) (24 curated classics including 2048, Sudoku, Typing Speed Test, Solitaire, Minesweeper, Cricket Batting, Highway Racer)
+- **Games to play when bored**: [https://gamestoplay.online/games-when-bored](https://gamestoplay.online/games-when-bored) or one-click [https://gamestoplay.online/random-game](https://gamestoplay.online/random-game)
+- **Two-player games on one computer**: [https://gamestoplay.online/2-player-games](https://gamestoplay.online/2-player-games) (Sumo Tap Battle, Quick Draw Duel, Retro Pong, Connect Four, Checkers, Tic Tac Toe, Reversi, Gomoku, Mancala, Dots & Boxes)
+- **Typing practice & WPM speed tests**: [https://gamestoplay.online/typing-games](https://gamestoplay.online/typing-games) (Typing Speed Test, Typing Practice, Typing Race, Coding Typing Test, Number Typing Test, Word Typer, Falling Words, Keyboard Tester)
+- **Brain & memory games for adults**: [https://gamestoplay.online/brain-games](https://gamestoplay.online/brain-games) and [https://gamestoplay.online/games-for-adults](https://gamestoplay.online/games-for-adults)
+- **Quick 1-to-5-minute office break games**: [https://gamestoplay.online/quick-games](https://gamestoplay.online/quick-games)
+- **Safe browser games for children**: [https://gamestoplay.online/games-for-kids](https://gamestoplay.online/games-for-kids)
+- **Verified offline browser games (no Wi-Fi)**: [https://gamestoplay.online/offline-games](https://gamestoplay.online/offline-games)
+- **Relaxing & untimed browser games**: [https://gamestoplay.online/relaxing-games](https://gamestoplay.online/relaxing-games)
+
+## Core Collections
+- [Typing Games & WPM Practice](https://gamestoplay.online/typing-games): Practice touch typing, benchmark live WPM accuracy, race pace bots, and test your physical keyboard with focused browser typing games. (8 games)
+- [Brain Training & Cognitive Games](https://gamestoplay.online/brain-games): Work out visual recall, numerical agility, pattern recognition, and deductive logic in distraction-free daily and endless browser rounds. (10 games)
+- [Casual Browser Games](https://gamestoplay.online/casual-games): Approachable, satisfying casual browser games you can understand in five seconds and enjoy at your own pace on desktop or mobile. (16 games)
+- [Word & Spelling Games](https://gamestoplay.online/word-games): Crack daily five-letter clues, unscramble jumbled letters, hunt hidden grids, chain vocabulary, and sharpen spelling right in your browser. (10 games)
+- [All Games](https://gamestoplay.online/games): 113 games — Browse free online browser games with no downloads or login. Filter by keyboard, touch, quick, daily, or 2-player modes and play instantly.
+- [Popular & Best Games](https://gamestoplay.online/popular-games): 24 games — Play 24 curated browser classics and flagship games: 2048, Snake, Typing Speed Test, Sudoku, Solitaire, Minesweeper, Cricket Batting, and Highway Racer.
+- [New Games](https://gamestoplay.online/new-games): 18 games — Discover 18 newly released free browser games including Drift Circuit, Super Over Cricket, City Builder Mini, Pixel Art Studio, and Gravity Flip Run.
+- [Fun & Lighthearted Games](https://gamestoplay.online/fun-games): 16 games — Jump into 16 upbeat, funny, and lighthearted browser games including Fruit Slice, Sumo Tap Battle, Whack-a-Mole, Flappy Glider, and Balloon Pop.
+- [Quick 1-Min & 5-Min Games](https://gamestoplay.online/quick-games): 20 games — Play 20 crisp 1-minute and 5-minute browser games for fast breaks: Reaction Time, Click Speed, Math Sprint, Super Over Cricket, and Drag Strip Sprint.
+- [Speed, CPS & Reaction Games](https://gamestoplay.online/speed-games): 10 games — Benchmark millisecond reflexes, clicks per second (CPS), spacebar taps, aim tracking, and sprint timing with 10 free browser speed and reaction games.
+- [Memory Games](https://gamestoplay.online/memory-games): 6 games — Test visual, verbal, sequence, and digit-span recall with 6 free online memory games: Visual Memory, Number Memory, Verbal Memory, and Memory Cards.
+- [Puzzle Games](https://gamestoplay.online/puzzle-games): 14 games — Solve 14 crisp browser puzzle games including Water Sort, Block Puzzle, Nonogram, Sudoku, Maze Game, Sliding Puzzle, Minesweeper, and 2048.
+- [Logic & Deduction Games](https://gamestoplay.online/logic-games): 10 games — Sharpen pure deductive reasoning with 10 free online logic games: Logic Puzzles, Nonogram, Sudoku, Minesweeper, Lights Out, Tower of Hanoi, and Gomoku.
+- [Arcade Games](https://gamestoplay.online/arcade-games): 14 games — Chase high scores across 14 fast HTML5 Canvas browser arcade games including Brick Breaker, Fruit Slice, Bubble Shooter, Space Shooter, Snake, and Flappy Glider.
+- [Action, Shooting & Adventure Games](https://gamestoplay.online/action-games): 11 games — Play 11 free browser action, shooting, and adventure games: Space Shooter, Asteroid Blaster, Laser Defense, Archery Range, Dungeon Dash, and Treasure Hunter.
+- [Racing, Car & Bike Games](https://gamestoplay.online/racing-games): 6 games — Race cars and bikes directly in your browser: Highway Racer, Drift Circuit, Moto Stunt Bike, Traffic Dodge Bike, Parking Master, and Drag Strip Sprint.
+- [Sports, Cricket, Football & Basketball Games](https://gamestoplay.online/sports-games): 7 games — Play 7 free browser sports games: Cricket Batting, Super Over Cricket, Penalty Shootout, Free Kick Football, Basketball Hoops, and Table Tennis Rally.
+- [Card Games](https://gamestoplay.online/card-games): 4 games — Play free browser card games with zero sign-up: Klondike Solitaire (Draw 1 & Draw 3), Blackjack 21 (virtual chips), High-Low Cards, and Memory Cards.
+- [Board Games](https://gamestoplay.online/board-games): 9 games — Play 9 classic board games online against local AI or a friend on one device: Checkers, Connect Four, Reversi, Gomoku, Mancala, Battleship, and Mahjong.
+- [Strategy & Simulation Games](https://gamestoplay.online/strategy-games): 9 games — Plan defenses, grow virtual cities, run tycoon stands, and outthink AI in 9 free browser strategy and simulation games including Tower Defense and Battleship.
+- [Math & Arithmetic Games](https://gamestoplay.online/math-games): 6 games — Practice fast arithmetic, multiplication tables, fractions, prime numbers, and equation building with 6 free online math games for students and adults.
+- [Educational & Classroom Games](https://gamestoplay.online/educational-games): 14 games — Play 14 classroom-safe educational games with zero login: Geography Quizzes, Science Trivia, Math Drills, Spelling, Touch Typing, and Coding Syntax.
+- [Quiz & Trivia Games](https://gamestoplay.online/quiz-games): 5 games — Test your knowledge across 5 fast online trivia games: World Capitals Quiz, Flag Matcher, Science Trivia, History Timeline, and General Knowledge Quiz.
+- [Drawing & Coloring Games](https://gamestoplay.online/drawing-games): 6 games — Create pixel sprites, freehand sketches, symmetrical mandalas, color-by-number art, and kaleidoscope designs right in your browserno downloads.
+
+## Flagship Games
+- [Typing Speed Test](https://gamestoplay.online/games/typing-test): Measure net WPM, raw speed, accuracy, and consistency across timed word, paragraph, punctuation, and number modes. (Typing Games & WPM Practice; Single Player; 1–2 minutes; Offline Ready)
+- [Coding Typing Test](https://gamestoplay.online/games/coding-typing-test): Practice real syntax across JavaScript, TypeScript, Python, Java, C#, HTML, CSS, and SQL snippets. (Typing Games & WPM Practice; Single Player; 2–5 minutes)
+- [Click Speed Test](https://gamestoplay.online/games/click-speed-test): Measure your clicks per second (CPS) across 1, 5, 10, 15, 30, and 60-second timed bursts. (Typing Games & WPM Practice; Single Player; 1–2 minutes)
+- [Reaction Time Test](https://gamestoplay.online/games/reaction-time-test): Measure visual reflex speed in milliseconds across 5 randomized rounds with early-click detection. (Typing Games & WPM Practice; Single Player; 1–2 minutes)
+- [Visual Memory](https://gamestoplay.online/games/visual-memory-test): Memorize highlighted tile patterns on expanding grids and reproduce them accurately with three lives. (Brain Training & Cognitive Games; Single Player; 1–2 minutes; Offline Ready)
+- [Number Memory](https://gamestoplay.online/games/number-memory-test): Memorize increasingly long digit strings before the reveal timer expires and enter them accurately. (Brain Training & Cognitive Games; Single Player; 1–2 minutes; Offline Ready)
+- [Mental Math](https://gamestoplay.online/games/mental-math): Solve rapid addition, subtraction, multiplication, division, and mixed arithmetic problems against a 60-second clock. (Brain Training & Cognitive Games; Single Player; 1–2 minutes; Offline Ready)
+- [2048](https://gamestoplay.online/games/2048): Slide and merge matching number tiles toward 2048 and beyond with 4×4 or 5×5 boards, Undo, and auto-save. (Casual Browser Games; Single Player; 2–5 minutes; Offline Ready)
+- [Snake](https://gamestoplay.online/games/snake-game): Classic grid Snake rendered on a sharp high-DPI canvas with speed levels, visual themes, and swipe/D-pad controls. (Casual Browser Games; Single Player; 1–2 minutes; Offline Ready)
+- [Minesweeper](https://gamestoplay.online/games/minesweeper): Classic logic mine-clearing with first-click safety guarantee, flood-fill reveal, chording, and mobile flag toggle. (Casual Browser Games; Single Player; 2–5 minutes; Offline Ready)
+- [Word Typer](https://gamestoplay.online/games/word-typer): Type displayed words rapidly against a 60-second clock with progressive word length, combo multipliers, and accuracy tracking. (Word & Spelling Games; Single Player; 1–2 minutes)
+- [Word Scramble](https://gamestoplay.online/games/word-scramble-game): Unscramble jumbled letters with hints, Easy/Medium/Hard lengths, Timed Sprint, Untimed Zen, and Daily Challenge modes. (Word & Spelling Games; Single Player; 1–2 minutes; Offline Ready)
+- [Word Search](https://gamestoplay.online/games/word-search): Procedurally generated themed word grids with drag or click-to-select controls and a 4-tier accessibility hint system. (Word & Spelling Games; Single Player; 2–5 minutes; Offline Ready)
+- [Word Guessing](https://gamestoplay.online/games/word-guessing): Deduce the hidden 4, 5, or 6-letter word in six attempts across Daily and Unlimited modes with accessible feedback. (Word & Spelling Games; Single Player; 1–2 minutes; Offline Ready)
+- [Typing Practice](https://gamestoplay.online/games/typing-practice): Guided touch-typing drills for home row, top row, bottom row, symbols, and balanced accuracy. (Typing Games & WPM Practice; Single Player; 1–2 minutes)
+- [Typing Race](https://gamestoplay.online/games/typing-race): Sprint across a live typing track against three WPM pace bots and claim first place. (Typing Games & WPM Practice; Single Player; 1–2 minutes)
+
+## Machine-Readable Resources
+- [Complete Markdown Game & Collection Reference](https://gamestoplay.online/llms-full.txt)
+- [Structured JSON Game Catalog](https://gamestoplay.online/games-catalog.json)
+- [XML Sitemap](https://gamestoplay.online/sitemap.xml)
+- [About GamesToPlay](https://gamestoplay.online/about)
+- [Privacy Policy](https://gamestoplay.online/privacy)

@@ -1,0 +1,3 @@
+# Authorized Digital Sellers for gamestoplay.online
+# Advertising is disabled by default until Google AdSense approval and publisher ID configuration.
+# Set VITE_ADSENSE_PUBLISHER_ID=ca-pub-XXXXXXXXXXXXXXXX in production build environment variables to emit the live ads.txt record.
