@@ -5,6 +5,8 @@ import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { SearchModal } from './components/discovery/SearchModal';
+import { AnalyticsConsentBanner } from './components/consent/AnalyticsConsentBanner';
+import { trackPageView } from './lib/analytics/tracker';
 import { ALL_LANDING_PAGES, LEGACY_CATEGORY_REDIRECTS } from './data/categories';
 import { getGameBySlug, getGamePath } from './data/game-registry';
 import { HomePage } from './pages/HomePage';
@@ -28,10 +30,11 @@ import {
 import { NotFoundPage } from './pages/NotFoundPage';
 
 const ScrollToTop: React.FC = () => {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [pathname]);
+    trackPageView(`${pathname}${search}`);
+  }, [pathname, search]);
   return null;
 };
 
@@ -124,6 +127,7 @@ const AppShell: React.FC = () => {
 
       <Footer />
       <MobileBottomNav />
+      <AnalyticsConsentBanner />
     </div>
   );
 };

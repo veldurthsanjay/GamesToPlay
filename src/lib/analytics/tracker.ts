@@ -93,6 +93,7 @@ let sessionStartMs = Date.now();
 let sessionGamesStarted = 0;
 let sessionGamesCompleted = 0;
 let cachedAttribution: SessionAttribution | null = null;
+let lastTrackedPagePath = '';
 
 /**
  * Detects automated search/AI crawlers and headless audit agents so neither analytics
@@ -218,11 +219,14 @@ export function initAnalyticsIfConsented(): void {
       gtag?: (...args: unknown[]) => void;
     };
     w.dataLayer = w.dataLayer || [];
-    w.gtag = function gtag(...args: unknown[]) {
-      w.dataLayer?.push(args);
+    w.gtag = function gtag() {
+      // gtag.js requires genuine Arguments objects in dataLayer, not plain Arrays
+      // eslint-disable-next-line prefer-rest-params
+      w.dataLayer?.push(arguments);
     };
     w.gtag('js', new Date());
     w.gtag('config', GA_ID, {
+      send_page_view: false,
       anonymize_ip: true,
       returning_visitor: attr.returningVisitor,
       referrer_host: attr.referrerHost,
@@ -240,6 +244,9 @@ export function initAnalyticsIfConsented(): void {
       });
     }
 
+    initialized = true;
+    trackPageView(`${window.location.pathname}${window.location.search}`);
+
     const emitSessionSummary = () => {
       const durationSec = Math.max(1, Math.round((Date.now() - sessionStartMs) / 1000));
       trackEvent('session_summary', {
@@ -250,10 +257,42 @@ export function initAnalyticsIfConsented(): void {
       });
     };
     window.addEventListener('pagehide', emitSessionSummary, { once: true });
-
-    initialized = true;
   } catch {
     // Fail silently if blocked by browser privacy tools
+  }
+}
+
+export function isAnalyticsEnabledByBuild(): boolean {
+  return ENABLE_ANALYTICS && Boolean(GA_ID) && !import.meta.env.DEV;
+}
+
+export function trackPageView(pagePath: string): void {
+  if (!ENABLE_ANALYTICS || !GA_ID || import.meta.env.DEV) return;
+  if (isAutomatedCrawler()) return;
+  if (!preferencesStorage.getAnalyticsConsent()) return;
+
+  if (!initialized) {
+    initAnalyticsIfConsented();
+    return;
+  }
+
+  const normalized = pagePath || '/';
+  if (normalized === lastTrackedPagePath) return;
+  lastTrackedPagePath = normalized;
+
+  const w = window as unknown as { gtag?: (...args: unknown[]) => void };
+  if (typeof w.gtag === 'function') {
+    const attr = getSessionAttribution();
+    w.gtag('event', 'page_view', {
+      page_path: normalized,
+      page_location: window.location.href,
+      page_title: document.title,
+      ai_source: attr.aiSource,
+      is_ai_referral: attr.isAiReferral,
+      referrer_host: attr.referrerHost,
+      landing_page: attr.landingPage,
+      returning_visitor: attr.returningVisitor,
+    });
   }
 }
 

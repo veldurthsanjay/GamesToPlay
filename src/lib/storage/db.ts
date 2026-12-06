@@ -179,6 +179,14 @@ export const preferencesStorage = {
   setRecentGames(ids: string[]): void {
     writeLocal(PREF_KEYS.recent, ids.slice(0, 12));
   },
+  hasAnalyticsConsentChoice(): boolean {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.localStorage.getItem(PREF_KEYS.consent) !== null;
+    } catch {
+      return true;
+    }
+  },
   getAnalyticsConsent(): boolean {
     return readLocal<boolean>(PREF_KEYS.consent, false);
   },
