@@ -92,7 +92,8 @@ export const Header: React.FC = () => {
             type="button"
             onClick={openSearch}
             className="flex h-10 w-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:w-auto sm:px-3.5"
-            aria-label="Search games (Ctrl+K)"
+            aria-label="Search games"
+            aria-keyshortcuts="Control+k Meta+k"
           >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Search</span>

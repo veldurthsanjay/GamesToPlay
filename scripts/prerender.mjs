@@ -603,6 +603,46 @@ for (const info of infoPages) {
   count++;
 }
 
+// 6b. Client Utility Routes (Static entry pages with noindex so direct loads return 200)
+const utilityPages = [
+  {
+    path: '/favourites',
+    title: 'Your Favourites | GamesToPlay',
+    description: 'View and launch your saved favourite browser games on GamesToPlay.',
+    bodyHtml: `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif"><h1>Your Favourites</h1><p>Your saved favourite games are stored locally on this device.</p><p><a href="/">Back to GamesToPlay</a> · <a href="/games">Browse All Games</a></p></main>`,
+  },
+  {
+    path: '/recently-played',
+    title: 'Recently Played | GamesToPlay',
+    description: 'Jump back into browser games you recently played on GamesToPlay.',
+    bodyHtml: `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif"><h1>Recently Played</h1><p>Your recently played games history is stored locally on this device.</p><p><a href="/">Back to GamesToPlay</a> · <a href="/games">Browse All Games</a></p></main>`,
+  },
+  {
+    path: '/my-statistics',
+    title: 'My Play & Statistics | GamesToPlay',
+    description: 'View your local gameplay stats, personal bests, streaks, and XP on GamesToPlay.',
+    bodyHtml: `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif"><h1>My Play &amp; Statistics</h1><p>Your gameplay statistics, XP, and personal bests are stored locally on this device.</p><p><a href="/">Back to GamesToPlay</a> · <a href="/games">Browse All Games</a></p></main>`,
+  },
+  {
+    path: '/settings',
+    title: 'Settings & Backup | GamesToPlay',
+    description: 'Manage theme, sound preferences, and local progress backup on GamesToPlay.',
+    bodyHtml: `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif"><h1>Settings &amp; Backup</h1><p>Manage preferences and back up or restore your local gameplay progress.</p><p><a href="/">Back to GamesToPlay</a> · <a href="/games">Browse All Games</a></p></main>`,
+  },
+];
+
+for (const util of utilityPages) {
+  const html = buildPageHtml(template, {
+    title: util.title,
+    description: util.description,
+    canonicalPath: util.path,
+    noindex: true,
+    bodyHtml: util.bodyHtml,
+  });
+  writeRouteHtml(util.path, html);
+  count++;
+}
+
 // 7. True 404 Page (dist/404.html)
 {
   const html = buildPageHtml(template, {

@@ -130,8 +130,13 @@ export const GameShell: React.FC<GameShellProps> = ({ game, children }) => {
     [location.search, game.scoreUnit]
   );
 
+  const suppressAutoSummary =
+    game.id === 'click-speed-test' || game.id === 'tic-tac-toe';
+
   const activeSummary =
-    lastCompletedSession && lastCompletedSession.gameId === game.id
+    lastCompletedSession &&
+    lastCompletedSession.gameId === game.id &&
+    !suppressAutoSummary
       ? lastCompletedSession
       : null;
 

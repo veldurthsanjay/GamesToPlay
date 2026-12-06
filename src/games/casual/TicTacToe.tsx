@@ -131,29 +131,27 @@ export const TicTacToe: React.FC = () => {
       const res = checkWinner(next, size);
       if (res.winner) {
         soundFX.victory();
-        setScores((prev) => {
-          const updated = {
-            ...prev,
-            x: res.winner === 'X' ? prev.x + 1 : prev.x,
-            o: res.winner === 'O' ? prev.o + 1 : prev.o,
-          };
-          if (res.winner === 'X') {
-            recordGameResult({
-              gameId: 'tic-tac-toe',
-              mode: `${size}x${size} ${opponent}`,
-              score: updated.x,
-              unit: 'wins',
-            });
-          }
-          return updated;
-        });
+        const nextXWins = res.winner === 'X' ? scores.x + 1 : scores.x;
+        setScores((prev) => ({
+          ...prev,
+          x: res.winner === 'X' ? prev.x + 1 : prev.x,
+          o: res.winner === 'O' ? prev.o + 1 : prev.o,
+        }));
+        if (res.winner === 'X') {
+          recordGameResult({
+            gameId: 'tic-tac-toe',
+            mode: `${size}x${size} ${opponent}`,
+            score: nextXWins,
+            unit: 'wins',
+          });
+        }
       } else if (next.every(Boolean)) {
         setScores((prev) => ({ ...prev, draws: prev.draws + 1 }));
       } else {
         setTurn(mark === 'X' ? 'O' : 'X');
       }
     },
-    [size, opponent, recordGameResult]
+    [size, opponent, scores.x, recordGameResult]
   );
 
   // Computer turn

@@ -14,6 +14,7 @@ import {
 import { usePlatform } from '../../context/PlatformContext';
 import { trackEvent } from '../../lib/analytics/tracker';
 import { GameCard } from '../game-cards/GameCard';
+import { GameRowCarousel } from '../game-cards/GameRowCarousel';
 
 interface MoodDiscoveryBarProps {
   compact?: boolean;
@@ -191,19 +192,30 @@ export const MoodDiscoveryBar: React.FC<MoodDiscoveryBarProps> = ({
         </div>
       )}
 
-      {/* Instant Matching Games Grid */}
+      {/* Instant Matching Games Grid / Carousel */}
       {visibleGames.length > 0 ? (
-        <div className="mt-4 grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {visibleGames.map((game) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              onCardClick={() =>
+        compact ? (
+          <div className="mt-4">
+            <GameRowCarousel
+              games={visibleGames}
+              onCardClick={(game) =>
                 trackEvent('recommendation_click', { game_id: game.id, mode: `mood-${mood}` })
               }
             />
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+            {visibleGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                onCardClick={() =>
+                  trackEvent('recommendation_click', { game_id: game.id, mode: `mood-${mood}` })
+                }
+              />
+            ))}
+          </div>
+        )
       ) : (
         <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-4 text-center text-sm text-[var(--text-secondary)]">
           No exact match for that combination.{' '}

@@ -1305,13 +1305,15 @@
       "category": "Typing Games & WPM Practice",
       "categoryUrl": "https://gamestoplay.online/typing-games",
       "shortDescription": "Measure net WPM, raw speed, accuracy, and consistency across timed word, paragraph, punctuation, and number modes.",
-      "metaDescription": "Test your typing speed in WPM and accuracy online. Choose 15s to 10-minute modes, words, paragraphs, punctuation, or numbers with a live speed graph.",
+      "metaDescription": "Take a free 1 minute, 5 minute, or 10 minute typing test online. Measure net WPM, accuracy, and consistency across words, paragraphs, punctuation, and numbers.",
       "primaryKeyword": "typing speed test",
       "keywords": [
         "typing speed test",
         "typing test",
         "wpm test",
         "1 minute typing test",
+        "typing test 5 minutes",
+        "typing test 10 minutes",
         "online typing test"
       ],
       "supportedControls": [
@@ -1347,8 +1349,8 @@
         "600s"
       ],
       "howToPlay": [
-        "Select a test duration from 15 seconds up to 10 minutes and choose Word, Paragraph, Punctuation, or Numbers mode.",
-        "Click the typing box or start pressing keysthe timer starts automatically on your first keystroke.",
+        "Select a test duration (15s, 30s, 1 min, 2 min, 3 min, 5 min, or 10 min) and choose Word, Paragraph, Punctuation, or Numbers mode.",
+        "Click the typing box or start pressing keys; the timer starts automatically on your first keystroke.",
         "Type each word cleanly and press Space to advance. Use Backspace to fix mistakes in the active word.",
         "Review your net WPM, raw WPM, accuracy, consistency, and speed chart when the timer finishes."
       ],
@@ -1411,7 +1413,7 @@
       ],
       "howToPlay": [
         "Choose Integer, Decimal, or Mixed mode and pick a 30s, 60s, or 120s timer.",
-        "Start typing the highlighted number sequencepress Space or Enter after each entry.",
+        "Start typing the highlighted number sequence and press Space or Enter after each entry.",
         "Track your characters per minute (CPM), keystrokes per hour (KPH), and error rate."
       ],
       "desktopControls": "Use your keyboard NumPad (with Num Lock enabled) or top number row. Press Space or Enter to submit each number.",
@@ -1435,10 +1437,12 @@
       "category": "Typing Games & WPM Practice",
       "categoryUrl": "https://gamestoplay.online/typing-games",
       "shortDescription": "Practice real syntax across JavaScript, TypeScript, Python, Java, C#, HTML, CSS, and SQL snippets.",
-      "metaDescription": "Practice programming typing speed with original code snippets in JavaScript, TypeScript, Python, Java, C#, HTML, CSS, and SQL.",
+      "metaDescription": "Take a free coding typing speed test with JavaScript typing practice and real syntax in TypeScript, Python, Java, C#, HTML, CSS, and SQL.",
       "primaryKeyword": "coding typing test",
       "keywords": [
         "coding typing test",
+        "coding typing speed test",
+        "javascript typing practice",
         "programming typing practice",
         "javascript typing test",
         "python typing test"
@@ -1505,6 +1509,7 @@
       "keywords": [
         "click speed test",
         "cps test",
+        "clicking speed test",
         "clicks per second",
         "5 second cps test",
         "mouse click test"
@@ -1628,10 +1633,11 @@
       "category": "Typing Games & WPM Practice",
       "categoryUrl": "https://gamestoplay.online/typing-games",
       "shortDescription": "Count how fast you can press the spacebar across 5s, 10s, 15s, 30s, and 60s timed challenges.",
-      "metaDescription": "Test your spacebar speed in 5, 10, 15, 30, and 60-second challenges. Counts genuine distinct presses without key-repeat cheating.",
+      "metaDescription": "Test your spacebar click speed in 5, 10, 15, 30, and 60-second challenges. Counts genuine distinct presses without key-repeat cheating.",
       "primaryKeyword": "spacebar counter",
       "keywords": [
         "spacebar counter",
+        "spacebar click speed test",
         "spacebar test",
         "spacebar speed test",
         "spacebar clicker"
@@ -1754,6 +1760,7 @@
       "primaryKeyword": "aim trainer",
       "keywords": [
         "aim trainer",
+        "aim trainer online",
         "mouse aim test",
         "target click trainer",
         "browser aim trainer"
@@ -1998,6 +2005,7 @@
       "primaryKeyword": "mental math",
       "keywords": [
         "mental math",
+        "mental math speed test",
         "math speed test",
         "mental arithmetic game",
         "quick math game"
@@ -2062,6 +2070,7 @@
       "primaryKeyword": "memory cards game",
       "keywords": [
         "memory cards game",
+        "memory card game online",
         "matching cards game",
         "concentration card game",
         "flip card memory"
@@ -2125,6 +2134,7 @@
       "primaryKeyword": "color challenge game",
       "keywords": [
         "color challenge game",
+        "color perception game",
         "stroop test online",
         "color perception test",
         "color matching game"
@@ -2503,6 +2513,7 @@
       "primaryKeyword": "word typer",
       "keywords": [
         "word typer",
+        "word typing game online",
         "word typing game",
         "fast word typing",
         "speed word game"
@@ -2560,10 +2571,11 @@
       "category": "Word & Spelling Games",
       "categoryUrl": "https://gamestoplay.online/word-games",
       "shortDescription": "Unscramble jumbled letters with hints, Easy/Medium/Hard lengths, Timed Sprint, Untimed Zen, and Daily Challenge modes.",
-      "metaDescription": "Play free Word Scramble online. Rearrange scrambled letters by tapping tiles or typing, with hints, Timed Sprint, Untimed Zen, and Daily Challenge puzzles.",
+      "metaDescription": "Play Word Scramble game online free with zero sign-up. Unscramble jumbled letters by tapping tiles or typing, with hints, Timed Sprint, Zen, and Daily Challenge modes.",
       "primaryKeyword": "word scramble game",
       "keywords": [
         "word scramble game",
+        "word scramble game online",
         "unscramble words game",
         "word jumble game",
         "daily word scramble"
@@ -2887,6 +2899,7 @@
       "primaryKeyword": "typing race",
       "keywords": [
         "typing race",
+        "typing race online",
         "typing race game",
         "speed typing race",
         "type racer online"
@@ -3244,6 +3257,7 @@
       "primaryKeyword": "falling words game",
       "keywords": [
         "falling words game",
+        "falling words typing game",
         "word rain typing game",
         "typing arcade game",
         "falling word typer"
@@ -3361,6 +3375,7 @@
       "primaryKeyword": "anagram game",
       "keywords": [
         "anagram game",
+        "anagram game online",
         "anagrams online",
         "word anagram solver game",
         "7 letter word game"
@@ -3419,6 +3434,7 @@
       "primaryKeyword": "word chain game",
       "keywords": [
         "word chain game",
+        "word chain game online",
         "last letter first letter game",
         "word chain online",
         "vocabulary chain game"
@@ -3710,6 +3726,7 @@
       "primaryKeyword": "lights out puzzle",
       "keywords": [
         "lights out puzzle",
+        "lights out puzzle online",
         "lights out game online",
         "toggle grid logic puzzle",
         "turn off all lights game"
@@ -3764,10 +3781,11 @@
       "category": "Puzzle Games",
       "categoryUrl": "https://gamestoplay.online/puzzle-games",
       "shortDescription": "Picross-style logic picture grids (5×5 and 7×7) where row and column numbers reveal hidden pixel icons.",
-      "metaDescription": "Solve crisp 5×5 and 7×7 Nonogram (Picross) puzzles in your browser. Fill cells and mark X clues using row and column numbers to uncover pixel art.",
+      "metaDescription": "Play free Nonograms online in your browser. Solve 5×5 and 7×7 Nonogram (Picross) logic grids by filling cells and marking X clues to reveal pixel art.",
       "primaryKeyword": "nonogram online",
       "keywords": [
         "nonogram online",
+        "nonograms online",
         "picross online",
         "griddlers puzzle",
         "picture logic puzzle free"
@@ -3885,6 +3903,7 @@
       "primaryKeyword": "color flood game",
       "keywords": [
         "color flood game",
+        "color flood game online",
         "flood fill puzzle",
         "flood it online",
         "color board puzzle"
@@ -3944,6 +3963,7 @@
       "primaryKeyword": "water sort puzzle",
       "keywords": [
         "water sort puzzle",
+        "water sort puzzle online",
         "color sort tubes game",
         "liquid sort online",
         "ball sort puzzle free"
@@ -4982,6 +5002,7 @@
       "primaryKeyword": "cricket game online",
       "keywords": [
         "cricket game online",
+        "cricket batting game online",
         "cricket batting game",
         "play cricket free online",
         "browser cricket game"
@@ -5040,6 +5061,7 @@
       "primaryKeyword": "super over cricket game",
       "keywords": [
         "super over cricket game",
+        "super over cricket game online",
         "6 ball cricket game",
         "cricket chase online",
         "free cricket mini game"
@@ -5094,11 +5116,12 @@
       "url": "https://gamestoplay.online/games/penalty-shootout",
       "category": "Sports, Cricket, Football & Basketball Games",
       "categoryUrl": "https://gamestoplay.online/sports-games",
-      "shortDescription": "Step up to the penalty spotaim corners, dial shot power, and outsmart a diving goalkeeper across 5 rounds.",
+      "shortDescription": "Step up to the penalty spot: aim corners, dial shot power, and outsmart a diving goalkeeper across 5 rounds.",
       "metaDescription": "Aim for top corners, pick power, and beat the diving goalkeeper in free HTML5 Penalty Shootout. Includes 5-Kick Cup and Sudden Death modes.",
       "primaryKeyword": "penalty shootout game",
       "keywords": [
         "penalty shootout game",
+        "penalty shootout game online",
         "soccer penalty game online",
         "football penalty kicks free",
         "goalkeeper shootout"
@@ -6071,6 +6094,7 @@
       "primaryKeyword": "fraction game online",
       "keywords": [
         "fraction game online",
+        "fraction matching game",
         "equivalent fractions game",
         "visual fraction math game",
         "fractions quiz kids"
@@ -6288,7 +6312,7 @@
       "faqs": [
         {
           "question": "Does Times Tables Pro repeat missed questions?",
-          "answer": "Yesany missed fact is queued once more near the end of the round to reinforce memory."
+          "answer": "Yes, any missed fact is queued once more near the end of the round to reinforce memory."
         }
       ]
     },
@@ -6421,6 +6445,7 @@
       "primaryKeyword": "flag quiz online",
       "keywords": [
         "flag quiz online",
+        "flag matching game",
         "guess the flag game",
         "world flags trivia free",
         "country flag matcher"
@@ -6885,6 +6910,7 @@
       "primaryKeyword": "bubble wrap game online",
       "keywords": [
         "bubble wrap game online",
+        "bubble wrap popping game online",
         "virtual bubble wrap pop",
         "infinite bubble wrap browser",
         "stress relief popper"
@@ -7859,7 +7885,7 @@
       "url": "https://gamestoplay.online/games/dots-and-boxes",
       "category": "2-Player & Play With Friends Games",
       "categoryUrl": "https://gamestoplay.online/2-player-games",
-      "shortDescription": "Classic paper-and-pencil Dots & Boxes (4×4 and 5×5) where closing a square earns a bonus turnvs AI or 2 Players.",
+      "shortDescription": "Classic paper-and-pencil Dots & Boxes (4×4 and 5×5) where closing a square earns a bonus turn vs AI or 2 Players.",
       "metaDescription": "Draw lines between dots, close squares for bonus turns, and outscore your rival in classic Dots & Boxes vs smart local AI or 2 Players.",
       "primaryKeyword": "dots and boxes online",
       "keywords": [
@@ -7907,7 +7933,7 @@
       "faqs": [
         {
           "question": "Does the AI know not to give away free boxes?",
-          "answer": "Yesour local AI avoids creating 3-sided boxes whenever safe neutral edges remain."
+          "answer": "Yes, our local AI avoids creating 3-sided boxes whenever safe neutral edges remain."
         }
       ]
     },
@@ -7919,10 +7945,11 @@
       "category": "Board Games",
       "categoryUrl": "https://gamestoplay.online/board-games",
       "shortDescription": "Traditional Kalah Mancala stone-sowing strategy board with extra-turn landings, opposite-pit captures, AI, and 2P.",
-      "metaDescription": "Play authentic Kalah Mancala free in your browser with extra-turn store landings, opposite-pit captures, tactical AI, and Local 2-Player mode.",
+      "metaDescription": "Play authentic Kalah Mancala game online free in your browser with extra-turn store landings, opposite-pit captures, tactical AI, and Local 2-Player mode.",
       "primaryKeyword": "mancala online free",
       "keywords": [
         "mancala online free",
+        "mancala game online",
         "play mancala browser",
         "kalah board game online",
         "2 player mancala"
@@ -7965,7 +7992,7 @@
       "faqs": [
         {
           "question": "Does Mancala Classic include the opposite-pit capture rule?",
-          "answer": "Yesstandard Kalah rules including skipping your opponent’s store, extra turns, and opposite-pit captures are fully enforced."
+          "answer": "Yes, standard Kalah rules including skipping your opponent’s store, extra turns, and opposite-pit captures are fully enforced."
         }
       ]
     }

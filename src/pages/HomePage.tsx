@@ -26,6 +26,7 @@ import {
   PUBLISHED_GAMES,
 } from '../data/game-registry';
 import { GameCard } from '../components/game-cards/GameCard';
+import { GameRowCarousel } from '../components/game-cards/GameRowCarousel';
 import { GameThumbnail } from '../components/game-cards/GameThumbnail';
 import { MoodDiscoveryBar } from '../components/discovery/MoodDiscoveryBar';
 import { AdSlot } from '../components/advertising/AdSlot';
@@ -172,7 +173,7 @@ export const HomePage: React.FC = () => {
         .filter((cat): cat is NonNullable<typeof cat> => Boolean(cat))
         .map((cat) => ({
           category: cat,
-          games: getGamesForLandingPage(cat).slice(0, 5),
+          games: getGamesForLandingPage(cat).slice(0, 8),
         })),
     []
   );
@@ -289,10 +290,7 @@ export const HomePage: React.FC = () => {
             </div>
             <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
               <div>
-                <p
-                  className="truncate text-[11px] font-bold uppercase tracking-wider"
-                  style={{ color: dailyFeaturedTheme.accent }}
-                >
+                <p className="truncate text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
                   Game of the Day · {dailyFeatured.categoryLabel}
                 </p>
                 <h2 className="mt-1 font-display text-lg font-bold leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)] sm:text-2xl">
@@ -339,15 +337,10 @@ export const HomePage: React.FC = () => {
               View all
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-            {continuePlayingGames.map((game) => (
-              <GameCard
-                key={game.id}
-                game={game}
-                subtitle={savedBoardSet.has(game.id) ? 'Saved Board' : undefined}
-              />
-            ))}
-          </div>
+          <GameRowCarousel
+            games={continuePlayingGames}
+            getSubtitle={(game) => (savedBoardSet.has(game.id) ? 'Saved Board' : undefined)}
+          />
         </section>
       )}
 
@@ -375,7 +368,7 @@ export const HomePage: React.FC = () => {
 
       {/* 5. Interactive Mood, Time & Style Game Finder */}
       <div className="mt-5 sm:mt-7">
-        <MoodDiscoveryBar compact maxResults={5} />
+        <MoodDiscoveryBar compact maxResults={8} />
       </div>
 
       {/* 6. Daily Play, Missions & Level Banner */}
@@ -448,11 +441,7 @@ export const HomePage: React.FC = () => {
               View all
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-            {favouriteGameDefs.map((game) => (
-              <GameCard key={game.id} game={game} />
-            ))}
-          </div>
+          <GameRowCarousel games={favouriteGameDefs} />
         </section>
       )}
 
@@ -465,11 +454,7 @@ export const HomePage: React.FC = () => {
               Your Most Played
             </h2>
           </div>
-          <div className="grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-            {localMostPlayed.map((game) => (
-              <GameCard key={game.id} game={game} />
-            ))}
-          </div>
+          <GameRowCarousel games={localMostPlayed} />
         </section>
       )}
 
@@ -493,17 +478,12 @@ export const HomePage: React.FC = () => {
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
-              <div className="grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-                {shelf.games.slice(0, 5).map((game) => (
-                  <GameCard
-                    key={game.id}
-                    game={game}
-                    onCardClick={() =>
-                      trackEvent('recommendation_click', { game_id: game.id, mode: shelf.id })
-                    }
-                  />
-                ))}
-              </div>
+              <GameRowCarousel
+                games={shelf.games.slice(0, 8)}
+                onCardClick={(game) =>
+                  trackEvent('recommendation_click', { game_id: game.id, mode: shelf.id })
+                }
+              />
             </section>
           ))}
         </div>
@@ -516,8 +496,8 @@ export const HomePage: React.FC = () => {
         {PRIMARY_CATEGORIES.map((cat) => {
           const games =
             cat.primaryFilter
-              ? getGamesByCategory(cat.primaryFilter).slice(0, 5)
-              : getGamesForLandingPage(cat).slice(0, 5);
+              ? getGamesByCategory(cat.primaryFilter).slice(0, 8)
+              : getGamesForLandingPage(cat).slice(0, 8);
           return (
             <section key={cat.id}>
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -532,11 +512,7 @@ export const HomePage: React.FC = () => {
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
-              <div className="grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-                {games.map((game) => (
-                  <GameCard key={game.id} game={game} />
-                ))}
-              </div>
+              <GameRowCarousel games={games} />
             </section>
           );
         })}
@@ -555,11 +531,7 @@ export const HomePage: React.FC = () => {
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 gap-3 min-[320px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-              {games.map((game) => (
-                <GameCard key={game.id} game={game} />
-              ))}
-            </div>
+            <GameRowCarousel games={games} />
           </section>
         ))}
       </div>
@@ -605,10 +577,13 @@ export const HomePage: React.FC = () => {
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {group.title}
               </h3>
-              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-[var(--text-secondary)]">
+              <ul className="mt-2 flex flex-wrap gap-x-2 gap-y-1.5 text-xs text-[var(--text-secondary)]">
                 {group.pages.map((page) => (
                   <li key={page.slug}>
-                    <Link to={`/${page.slug}`} className="hover:text-[var(--accent)] hover:underline">
+                    <Link
+                      to={`/${page.slug}`}
+                      className="inline-flex min-h-[32px] items-center rounded-md px-1.5 py-1 underline-offset-2 hover:text-[var(--accent)] hover:underline"
+                    >
                       {page.shortName}
                     </Link>
                   </li>
@@ -631,7 +606,10 @@ export const HomePage: React.FC = () => {
             </p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
               Your personal bests, play history, daily streaks, player XP, and favourites are saved on your device, with simple one-click{' '}
-              <Link to="/settings" className="text-[var(--accent)] hover:underline">
+              <Link
+                to="/settings"
+                className="font-medium text-[var(--accent)] underline underline-offset-2 hover:opacity-85"
+              >
                 backup and restore progress
               </Link>{' '}
               whenever you switch browsers.
@@ -641,29 +619,44 @@ export const HomePage: React.FC = () => {
             <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
               Editor&rsquo;s Picks
             </h3>
-            <ul className="mt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
+            <ul className="mt-2 space-y-1 text-sm text-[var(--text-secondary)]">
               <li>
-                <Link to="/games/typing-test" className="hover:text-[var(--accent)]">
+                <Link
+                  to="/games/typing-test"
+                  className="inline-flex min-h-[32px] items-center py-0.5 hover:text-[var(--accent)] hover:underline"
+                >
                   Typing Speed Test (WPM)
                 </Link>
               </li>
               <li>
-                <Link to="/games/sudoku" className="hover:text-[var(--accent)]">
+                <Link
+                  to="/games/sudoku"
+                  className="inline-flex min-h-[32px] items-center py-0.5 hover:text-[var(--accent)] hover:underline"
+                >
                   Daily Sudoku
                 </Link>
               </li>
               <li>
-                <Link to="/games/cricket-batting" className="hover:text-[var(--accent)]">
+                <Link
+                  to="/games/cricket-batting"
+                  className="inline-flex min-h-[32px] items-center py-0.5 hover:text-[var(--accent)] hover:underline"
+                >
                   Cricket Batting Challenge
                 </Link>
               </li>
               <li>
-                <Link to="/games/highway-racer" className="hover:text-[var(--accent)]">
+                <Link
+                  to="/games/highway-racer"
+                  className="inline-flex min-h-[32px] items-center py-0.5 hover:text-[var(--accent)] hover:underline"
+                >
                   Highway Racer
                 </Link>
               </li>
               <li>
-                <Link to="/games/2048" className="hover:text-[var(--accent)]">
+                <Link
+                  to="/games/2048"
+                  className="inline-flex min-h-[32px] items-center py-0.5 hover:text-[var(--accent)] hover:underline"
+                >
                   2048 Number Puzzle
                 </Link>
               </li>
