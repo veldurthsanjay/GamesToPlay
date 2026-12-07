@@ -151,18 +151,26 @@ function getHashtags(game, contentType, maxCount = 6) {
 
 export function selectPinterestBoard(boards, game) {
   if (!Array.isArray(boards) || boards.length === 0) return null;
-  const catLower = `${game.category} ${game.categoryLabel}`.toLowerCase();
+  // 1. Prefer exact "Free Online Games" board
+  const freeOnlineGames = boards.find((b) => (b.name || '').trim().toLowerCase() === 'free online games');
+  if (freeOnlineGames) return freeOnlineGames;
+
+  // 2. Otherwise reuse any suitable GamesToPlay / browser games board
+  const brandOrGames = boards.find((b) => {
+    const n = (b.name || '').toLowerCase();
+    return n.includes('gamestoplay') || n.includes('games to play') || n.includes('browser games') || n.includes('online games');
+  });
+  if (brandOrGames) return brandOrGames;
+
+  // 3. Otherwise category match or first available board
+  const catLower = `${game?.category || ''} ${game?.categoryLabel || ''}`.toLowerCase();
   const matched = boards.find((b) => {
     const name = (b.name || '').toLowerCase();
     return (
-      name.includes(game.category.toLowerCase()) ||
+      (game?.category && name.includes(game.category.toLowerCase())) ||
       (catLower.includes('puzzle') && name.includes('puzzle')) ||
       (catLower.includes('typing') && name.includes('typing')) ||
-      (catLower.includes('brain') && name.includes('brain')) ||
-      (catLower.includes('word') && name.includes('word')) ||
-      (catLower.includes('arcade') && name.includes('arcade')) ||
-      name.includes('games') ||
-      name.includes('gamestoplay')
+      name.includes('games')
     );
   });
   return matched || boards[0];

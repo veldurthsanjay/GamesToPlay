@@ -4,11 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { BufferClient, BufferApiError, validateTrustedUploadUrl } from './buffer-client.mjs';
 import {
+  clearSavedPinterestBoard,
+  getSavedPinterestBoard,
   isDuplicateCampaign,
   loadMarketingHistory,
   MarketingStateError,
   recordMarketingEntry,
   saveMarketingHistory,
+  setSavedPinterestBoard,
 } from './state.mjs';
 import { selectRotatedTemplate, TEMPLATE_STYLES } from './creative-generator.mjs';
 import { resolveExecutionMode } from './run-marketing.mjs';
@@ -212,6 +215,177 @@ await test('resolveExecutionMode separates controlled test from recurring automa
   });
   assert.equal(schedDefault.mode, 'DRY_RUN_RECURRING_DISABLED');
   assert.equal(schedDefault.canPublishLive, false);
+});
+
+// 5. Self-recovering Pinterest board discovery, refresh, creation & error handling
+await test('resolvePinterestBoard prefers "Free Online Games" over other boards', async () => {
+  const mockFetch = async () =>
+    new Response(
+      JSON.stringify({
+        data: {
+          channel: {
+            id: 'pin_ch',
+            metadata: {
+              boards: [
+                { id: 'b1', name: 'Random Pins', serviceId: 'svc_1' },
+                { id: 'b2', name: 'Free Online Games', serviceId: 'svc_free' },
+              ],
+            },
+          },
+        },
+      }),
+      { status: 200 }
+    );
+  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  const res = await client.resolvePinterestBoard({ channelId: 'pin_ch' });
+  assert.equal(res.board.serviceId, 'svc_free');
+  assert.equal(res.source, 'discovered');
+});
+
+await test('resolvePinterestBoard calls refreshPinterestBoards when boards are empty', async () => {
+  let refreshed = false;
+  const mockFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.query.includes('GetPinterestBoards')) {
+      return new Response(JSON.stringify({ data: { channel: { id: 'pin_ch', metadata: { boards: [] } } } }), { status: 200 });
+    }
+    if (body.query.includes('RefreshPinterestBoards')) {
+      refreshed = true;
+      return new Response(
+        JSON.stringify({
+          data: {
+            refreshPinterestBoards: {
+              boards: [{ id: 'b_gtp', name: 'GamesToPlay Arcade', serviceId: 'svc_gtp' }],
+            },
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    throw new Error('Unexpected query');
+  };
+  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  const res = await client.resolvePinterestBoard({ channelId: 'pin_ch' });
+  assert.equal(refreshed, true);
+  assert.equal(res.board.serviceId, 'svc_gtp');
+  assert.equal(res.source, 'refreshed');
+});
+
+await test('resolvePinterestBoard recovers when saved boardServiceId is stale/invalid', async () => {
+  let refreshed = false;
+  const mockFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.query.includes('GetPinterestBoards')) {
+      return new Response(
+        JSON.stringify({
+          data: {
+            channel: {
+              id: 'pin_ch',
+              metadata: { boards: [{ id: 'b1', name: 'Free Online Games', serviceId: 'svc_new' }] },
+            },
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    if (body.query.includes('RefreshPinterestBoards')) {
+      refreshed = true;
+      return new Response(
+        JSON.stringify({
+          data: {
+            refreshPinterestBoards: {
+              boards: [{ id: 'b1', name: 'Free Online Games', serviceId: 'svc_new' }],
+            },
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    throw new Error('Unexpected query');
+  };
+  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  const res = await client.resolvePinterestBoard({
+    channelId: 'pin_ch',
+    savedBoard: { boardServiceId: 'svc_deleted' },
+  });
+  assert.equal(refreshed, true);
+  assert.equal(res.board.serviceId, 'svc_new');
+});
+
+await test('resolvePinterestBoard creates board once only when allowCreate && canMutate, never in dry-run', async () => {
+  let createCalls = 0;
+  const mockFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.query.includes('GetPinterestBoards')) {
+      return new Response(JSON.stringify({ data: { channel: { id: 'pin_ch', metadata: { boards: [] } } } }), { status: 200 });
+    }
+    if (body.query.includes('RefreshPinterestBoards')) {
+      return new Response(JSON.stringify({ data: { refreshPinterestBoards: { boards: [] } } }), { status: 200 });
+    }
+    if (body.query.includes('CreatePinterestBoard')) {
+      createCalls++;
+      return new Response(
+        JSON.stringify({
+          data: {
+            createPinterestBoard: {
+              board: { id: 'b_created', name: 'Free Online Games', serviceId: 'svc_created' },
+            },
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    throw new Error('Unexpected query');
+  };
+
+  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  await assert.rejects(
+    () => client.resolvePinterestBoard({ channelId: 'pin_ch', allowCreate: true, canMutate: false }),
+    (e) => e instanceof BufferApiError && e.code === 'NO_PINTEREST_BOARD'
+  );
+  assert.equal(createCalls, 0);
+
+  const created = await client.resolvePinterestBoard({ channelId: 'pin_ch', allowCreate: true, canMutate: true });
+  assert.equal(createCalls, 1);
+  assert.equal(created.source, 'created');
+  assert.equal(created.board.serviceId, 'svc_created');
+});
+
+await test('resolvePinterestBoard surfaces ChannelRefreshRequired on expired Pinterest auth', async () => {
+  const mockFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.query.includes('GetPinterestBoards')) {
+      return new Response(JSON.stringify({ data: { channel: { id: 'pin_ch', metadata: { boards: [] } } } }), { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({
+        data: {
+          refreshPinterestBoards: {
+            message: 'Channel authorization expired; reconnect Pinterest in Buffer.',
+          },
+        },
+      }),
+      { status: 200 }
+    );
+  };
+  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  await assert.rejects(
+    () => client.resolvePinterestBoard({ channelId: 'pin_ch' }),
+    (e) => e instanceof BufferApiError && e.code === 'CHANNEL_REFRESH_REQUIRED'
+  );
+});
+
+await test('history persists and clears pinterestBoard cleanly', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtp-pin-state-'));
+  const file = path.join(dir, 'history.json');
+  const h = { schemaVersion: 1, updatedAt: null, entries: [] };
+  setSavedPinterestBoard(h, { id: 'b1', name: 'Free Online Games', serviceId: 'svc_persist' }, 'pin_ch');
+  saveMarketingHistory(file, h);
+  const reloaded = loadMarketingHistory(file, { requireExisting: true });
+  assert.equal(getSavedPinterestBoard(reloaded)?.boardServiceId, 'svc_persist');
+  clearSavedPinterestBoard(reloaded);
+  assert.equal(getSavedPinterestBoard(reloaded), null);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 console.log(`\nALL ${passed} MARKETING TESTS PASSED.`);

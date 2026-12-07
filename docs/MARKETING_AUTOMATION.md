@@ -9,7 +9,8 @@ Zero-cost, privacy-safe social media marketing automation for `https://gamestopl
 - **Game Discovery (`scripts/marketing/game-discovery.mjs`)**: Evaluates the authoritative TypeScript game registry (`src/data/game-registry.ts`), cross-checked against `public/games-catalog.json` and `public/sitemap.xml` so only live, canonical, playable games are promoted.
 - **Buffer GraphQL & Tus Client (`scripts/marketing/buffer-client.mjs`)**:
   - Uses `POST https://api.buffer.com` with `Authorization: Bearer $BUFFER_API_KEY` and `redirect: 'manual'`.
-  - Discovers organizations, connected Instagram/Facebook/Pinterest channels, and Pinterest `boardServiceId`s.
+  - Discovers organizations, connected Instagram/Facebook/Pinterest channels, and self-recovers Pinterest `boardServiceId`s via `channel.metadata.boards` → `refreshPinterestBoards` → (only if explicitly authorized via `ALLOW_PINTEREST_BOARD_CREATION=true` and zero boards exist) one-time `createPinterestBoard` (`Free Online Games`), persisting `boardServiceId` in `history.json`.
+  - Isolates Pinterest failures so Instagram and Facebook marketing continue independently.
   - Enforces Buffer Free Plan queue limits (max 10 scheduled posts/channel; rolling queue target of 5 posts/week).
   - Uploads PNG creatives via Buffer's official `tus` service (`https://uploads.buffer.com`), strictly validates the `Location` host (`uploads.buffer.com` over HTTPS) before forwarding `Authorization` on `PATCH`, and reads the completed asset `id` from the `200 OK` JSON response.
   - Never blindly retries `createPost` on ambiguous errors; reconciles against recent channel posts using the unique `campaignId` or exact normalized caption text.

@@ -48,6 +48,29 @@ export function loadMarketingHistory(historyPath, { requireExisting = false } = 
   return parsed;
 }
 
+export function getSavedPinterestBoard(history) {
+  const b = history?.pinterestBoard;
+  if (b && typeof b.boardServiceId === 'string' && b.boardServiceId.trim()) {
+    return b;
+  }
+  return null;
+}
+
+export function setSavedPinterestBoard(history, board, channelId) {
+  if (!board?.serviceId) return;
+  history.pinterestBoard = {
+    boardServiceId: board.serviceId,
+    boardId: board.id || null,
+    name: board.name || 'Free Online Games',
+    channelId: channelId || null,
+    verifiedAt: new Date().toISOString(),
+  };
+}
+
+export function clearSavedPinterestBoard(history) {
+  delete history.pinterestBoard;
+}
+
 /**
  * Atomically persists marketing history (temp file + rename).
  * Throws immediately if state cannot be written so publishing halts safely.
@@ -58,6 +81,7 @@ export function saveMarketingHistory(historyPath, history) {
   const payload = {
     schemaVersion: 1,
     updatedAt: new Date().toISOString(),
+    ...(history.pinterestBoard ? { pinterestBoard: history.pinterestBoard } : {}),
     entries: history.entries.slice(-1000),
   };
   const tmpPath = `${historyPath}.${process.pid}.tmp`;

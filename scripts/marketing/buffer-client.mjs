@@ -216,6 +216,180 @@ export class BufferClient {
     return data?.channel?.metadata?.boards || [];
   }
 
+  async refreshPinterestBoards(channelId) {
+    const data = await this.graphql(
+      `
+        mutation RefreshPinterestBoards($input: RefreshPinterestBoardsInput!) {
+          refreshPinterestBoards(input: $input) {
+            ... on RefreshPinterestBoardsSuccess {
+              boards {
+                id
+                name
+                serviceId
+              }
+            }
+            ... on ChannelRefreshRequired {
+              message
+            }
+            ... on InvalidInputError {
+              message
+            }
+            ... on MutationError {
+              message
+            }
+          }
+        }
+      `,
+      { input: { channelId } },
+      { retryable: true, maxAttempts: 2 }
+    );
+
+    const res = data?.refreshPinterestBoards;
+    if (!res) {
+      throw new BufferApiError('Empty response from refreshPinterestBoards', {
+        code: 'PINTEREST_REFRESH_EMPTY',
+      });
+    }
+    if (Array.isArray(res.boards)) {
+      return res.boards;
+    }
+    const msg = res.message || 'Failed to refresh Pinterest boards';
+    const isAuthRefresh = /refresh|reconnect|token|auth|expired/i.test(msg);
+    throw new BufferApiError(msg, {
+      code: isAuthRefresh ? 'CHANNEL_REFRESH_REQUIRED' : 'PINTEREST_REFRESH_ERROR',
+    });
+  }
+
+  async createPinterestBoard({ channelId, name, description }) {
+    const input = { channelId, name };
+    if (description) input.description = description;
+
+    const data = await this.graphql(
+      `
+        mutation CreatePinterestBoard($input: CreatePinterestBoardInput!) {
+          createPinterestBoard(input: $input) {
+            ... on CreatePinterestBoardSuccess {
+              board {
+                id
+                name
+                serviceId
+              }
+            }
+            ... on ChannelRefreshRequired {
+              message
+            }
+            ... on InvalidInputError {
+              message
+            }
+            ... on MutationError {
+              message
+            }
+          }
+        }
+      `,
+      { input },
+      { retryable: false, maxAttempts: 1 }
+    );
+
+    const res = data?.createPinterestBoard;
+    if (!res) {
+      throw new BufferApiError('Empty response from createPinterestBoard', {
+        code: 'PINTEREST_CREATE_EMPTY',
+      });
+    }
+    if (res.board?.serviceId) {
+      return res.board;
+    }
+    const msg = res.message || 'Failed to create Pinterest board';
+    const isAuthRefresh = /refresh|reconnect|token|auth|expired/i.test(msg);
+    throw new BufferApiError(msg, {
+      code: isAuthRefresh ? 'CHANNEL_REFRESH_REQUIRED' : 'PINTEREST_CREATE_ERROR',
+    });
+  }
+
+  /**
+   * Self-recovering Pinterest board resolution:
+   * 1. Checks saved boardServiceId against live boards.
+   * 2. Automatically calls refreshPinterestBoards if boards are empty or saved board is stale/missing.
+   * 3. Prefers "Free Online Games", otherwise any suitable GamesToPlay/public board.
+   * 4. Supports one-time automatic creation via createPinterestBoard ONLY when explicitly authorized
+   *    (allowCreate && canMutate) and no suitable board exists after refresh.
+   */
+  async resolvePinterestBoard({
+    channelId,
+    savedBoard = null,
+    allowCreate = false,
+    canMutate = false,
+    preferredName = 'Free Online Games',
+    preferredDescription = 'Free instant browser games, typing tests, Sudoku, puzzles, and 2-player classics at gamestoplay.online.',
+  }) {
+    let boards = await this.getPinterestBoards(channelId);
+    let source = 'discovered';
+
+    if (!Array.isArray(boards) || boards.length === 0) {
+      boards = await this.refreshPinterestBoards(channelId);
+      source = 'refreshed';
+      if (!Array.isArray(boards) || boards.length === 0) {
+        boards = await this.getPinterestBoards(channelId);
+      }
+    }
+
+    if (savedBoard?.boardServiceId) {
+      let matchedSaved = boards.find((b) => b.serviceId === savedBoard.boardServiceId);
+      if (!matchedSaved) {
+        boards = await this.refreshPinterestBoards(channelId);
+        source = 'refreshed';
+        matchedSaved = boards.find((b) => b.serviceId === savedBoard.boardServiceId);
+      }
+      if (matchedSaved) {
+        return { board: matchedSaved, boards, source: source === 'refreshed' ? 'refreshed' : 'saved' };
+      }
+    }
+
+    if (Array.isArray(boards) && boards.length > 0) {
+      const exact = boards.find((b) => (b.name || '').trim().toLowerCase() === preferredName.toLowerCase());
+      if (exact) return { board: exact, boards, source };
+
+      const gamesBoard = boards.find((b) => {
+        const n = (b.name || '').toLowerCase();
+        return n.includes('gamestoplay') || n.includes('games to play') || n.includes('free online games') || n.includes('browser games') || n.includes('online games');
+      });
+      if (gamesBoard) return { board: gamesBoard, boards, source };
+
+      const nonPrivate = boards.find((b) => !/private|secret/i.test(b.name || ''));
+      return { board: nonPrivate || boards[0], boards, source };
+    }
+
+    if (allowCreate && canMutate) {
+      try {
+        const created = await this.createPinterestBoard({
+          channelId,
+          name: preferredName,
+          description: preferredDescription,
+        });
+        return { board: created, boards: [created], source: 'created' };
+      } catch (err) {
+        // Prevent duplicate board creation races: refresh & reuse if Pinterest reports it already exists
+        if (err instanceof BufferApiError && err.code === 'PINTEREST_CREATE_ERROR') {
+          const refreshed = await this.refreshPinterestBoards(channelId).catch(() => []);
+          if (refreshed.length > 0) {
+            const existing = refreshed.find((b) => (b.name || '').trim().toLowerCase() === preferredName.toLowerCase()) || refreshed[0];
+            return { board: existing, boards: refreshed, source: 'refreshed' };
+          }
+        }
+        throw err;
+      }
+    }
+
+    throw new BufferApiError(
+      `No Pinterest boards discovered for channel "${channelId}" even after refreshPinterestBoards. ` +
+        (canMutate
+          ? 'Set ALLOW_PINTEREST_BOARD_CREATION=true to authorize one-time creation of "Free Online Games".'
+          : 'Dry-run mode will not create a board automatically.'),
+      { code: 'NO_PINTEREST_BOARD' }
+    );
+  }
+
   async getChannelPosts(organizationId, channelId, statuses = ['scheduled', 'sent'], first = 30) {
     const data = await this.graphql(
       `

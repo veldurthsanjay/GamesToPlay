@@ -6,10 +6,13 @@ import { discoverPlayableGames, selectGameForCampaign } from './game-discovery.m
 import { generateCampaignContent, pickContentTypeForDate } from './captions.mjs';
 import { generateCreatives, PLATFORM_DIMENSIONS } from './creative-generator.mjs';
 import {
+  clearSavedPinterestBoard,
+  getSavedPinterestBoard,
   isDuplicateCampaign,
   loadMarketingHistory,
   recordMarketingEntry,
   saveMarketingHistory,
+  setSavedPinterestBoard,
 } from './state.mjs';
 
 const TARGET_PLATFORMS = (process.env.TARGET_PLATFORMS || 'instagram,facebook,pinterest')
@@ -22,6 +25,7 @@ const OFFLINE_PREVIEW_MODE = (process.env.OFFLINE_PREVIEW_MODE ?? 'false').toLow
 const RECURRING_ENABLED = (process.env.MARKETING_RECURRING_ENABLED ?? 'false').toLowerCase() === 'true';
 const CONTROLLED_TEST_MODE = (process.env.CONTROLLED_TEST_MODE ?? 'false').toLowerCase() === 'true';
 const CONTROLLED_TEST_APPROVED = (process.env.CONTROLLED_TEST_APPROVED ?? 'false').toLowerCase() === 'true';
+const ALLOW_PINTEREST_BOARD_CREATION = (process.env.ALLOW_PINTEREST_BOARD_CREATION ?? 'false').toLowerCase() === 'true';
 const CAPTURE_BASE_URL = process.env.MARKETING_CAPTURE_BASE_URL || 'https://gamestoplay.online';
 const STATE_DIR = path.resolve(process.env.MARKETING_STATE_DIR || '.marketing-state');
 const OUTPUT_DIR = path.resolve(process.env.MARKETING_OUTPUT_DIR || 'artifacts/marketing');
@@ -85,6 +89,14 @@ async function main() {
   let organization = null;
   const channelState = {};
   const apiErrors = [];
+  let pinterestStatus = {
+    enabled: TARGET_PLATFORMS.includes('pinterest'),
+    ok: !TARGET_PLATFORMS.includes('pinterest'),
+    boardServiceId: getSavedPinterestBoard(history)?.boardServiceId || null,
+    boardName: getSavedPinterestBoard(history)?.name || null,
+    source: getSavedPinterestBoard(history) ? 'saved' : 'none',
+    error: null,
+  };
 
   if (requireBufferValidation) {
     if (!apiKey.trim()) {
@@ -101,17 +113,54 @@ async function main() {
     for (const platform of TARGET_PLATFORMS) {
       const ch = matchChannel(channels, platform);
       if (!ch) {
+        if (platform === 'pinterest') {
+          pinterestStatus = {
+            ...pinterestStatus,
+            ok: false,
+            error: `Connected pinterest channel not found in Buffer organization "${organization.name}"`,
+          };
+          apiErrors.push(`Pinterest isolated failure: ${pinterestStatus.error}`);
+          continue;
+        }
         throw new Error(`Connected ${platform} channel not found in Buffer organization "${organization.name}"`);
       }
-      const capacity = await buffer.getQueueCapacity(organization.id, ch.id);
-      let boards = [];
+
       if (platform === 'pinterest') {
-        boards = await buffer.getPinterestBoards(ch.id);
-        if (!Array.isArray(boards) || boards.length === 0) {
-          throw new Error(`No Pinterest boards discovered for channel "${ch.name}"`);
+        try {
+          const capacity = await buffer.getQueueCapacity(organization.id, ch.id);
+          const resolved = await buffer.resolvePinterestBoard({
+            channelId: ch.id,
+            savedBoard: getSavedPinterestBoard(history),
+            allowCreate: ALLOW_PINTEREST_BOARD_CREATION,
+            canMutate: canPublishLive,
+          });
+          setSavedPinterestBoard(history, resolved.board, ch.id);
+          if (canPublishLive || resolved.source === 'created') {
+            saveMarketingHistory(HISTORY_PATH, history);
+          }
+          pinterestStatus = {
+            enabled: true,
+            ok: true,
+            boardServiceId: resolved.board.serviceId,
+            boardName: resolved.board.name,
+            source: resolved.source,
+            error: null,
+          };
+          channelState[platform] = { channel: ch, capacity, boards: resolved.boards, resolvedBoard: resolved.board };
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          pinterestStatus = {
+            ...pinterestStatus,
+            ok: false,
+            error: msg,
+          };
+          apiErrors.push(`Pinterest isolated failure (Instagram/Facebook unaffected): ${msg}`);
         }
+        continue;
       }
-      channelState[platform] = { channel: ch, capacity, boards };
+
+      const capacity = await buffer.getQueueCapacity(organization.id, ch.id);
+      channelState[platform] = { channel: ch, capacity, boards: [] };
     }
   } else {
     apiErrors.push('Offline local preview mode enabled; Buffer API credential/channel checks skipped.');
@@ -123,6 +172,9 @@ async function main() {
   const sameRunGames = new Set();
 
   for (const platform of TARGET_PLATFORMS) {
+    if (platform === 'pinterest' && requireBufferValidation && !pinterestStatus.ok) {
+      continue;
+    }
     const chInfo = channelState[platform];
     if (chInfo && chInfo.capacity.remaining <= 0) {
       apiErrors.push(`${platform} queue is full (${chInfo.capacity.scheduledCount}/${chInfo.capacity.limit}); skipping.`);
@@ -147,7 +199,7 @@ async function main() {
       platform,
       contentType,
       date: now,
-      pinterestBoards: chInfo?.boards || [],
+      pinterestBoards: chInfo?.resolvedBoard ? [chInfo.resolvedBoard] : chInfo?.boards || [],
     });
 
     if (
@@ -229,13 +281,52 @@ async function main() {
         };
       }
 
-      const post = await buffer.createPost({
-        channelId: chInfo.channel.id,
-        text: content.text,
-        assets: [{ image: { id: upload.assetId } }],
-        metadata,
-        mode: 'addToQueue',
-      });
+      let post;
+      try {
+        post = await buffer.createPost({
+          channelId: chInfo.channel.id,
+          text: content.text,
+          assets: [{ image: { id: upload.assetId } }],
+          metadata,
+          mode: 'addToQueue',
+        });
+      } catch (postErr) {
+        // Self-recover if a saved Pinterest board became invalid/deleted
+        if (
+          platform === 'pinterest' &&
+          postErr instanceof BufferApiError &&
+          postErr.code === 'MUTATION_ERROR' &&
+          /board/i.test(postErr.message)
+        ) {
+          clearSavedPinterestBoard(history);
+          const refreshed = await buffer.resolvePinterestBoard({
+            channelId: chInfo.channel.id,
+            savedBoard: null,
+            allowCreate: ALLOW_PINTEREST_BOARD_CREATION,
+            canMutate: true,
+          });
+          setSavedPinterestBoard(history, refreshed.board, chInfo.channel.id);
+          saveMarketingHistory(HISTORY_PATH, history);
+          metadata.pinterest.boardServiceId = refreshed.board.serviceId;
+          pinterestStatus = {
+            enabled: true,
+            ok: true,
+            boardServiceId: refreshed.board.serviceId,
+            boardName: refreshed.board.name,
+            source: refreshed.source,
+            error: null,
+          };
+          post = await buffer.createPost({
+            channelId: chInfo.channel.id,
+            text: content.text,
+            assets: [{ image: { id: upload.assetId } }],
+            metadata,
+            mode: 'addToQueue',
+          });
+        } else {
+          throw postErr;
+        }
+      }
 
       recordMarketingEntry(history, {
         gameId: game.id,
@@ -293,6 +384,9 @@ async function main() {
       }
 
       const message = err instanceof Error ? err.message : String(err);
+      if (platform === 'pinterest') {
+        pinterestStatus = { ...pinterestStatus, ok: false, error: message };
+      }
       recordMarketingEntry(history, {
         gameId: game.id,
         platform,
@@ -320,6 +414,7 @@ async function main() {
     verifiedGamesCount: discovery.verifiedCount,
     skippedInvalidGames: discovery.skipped,
     skippedCaptures,
+    pinterestStatus,
     connectedChannels: Object.fromEntries(
       Object.entries(channelState).map(([p, s]) => [
         p,
@@ -366,6 +461,11 @@ async function main() {
       (p) =>
         `- **${p.platform.toUpperCase()}** — *${p.gameName}* (\`${p.status}\`${p.bufferPostId ? `, post \`${p.bufferPostId}\`` : ''})`
     ),
+    '',
+    '### Pinterest Board Status',
+    pinterestStatus.ok
+      ? `- Board: **${pinterestStatus.boardName || 'N/A'}** (\`${pinterestStatus.boardServiceId || 'none'}\`, source: \`${pinterestStatus.source}\`)`
+      : `- Pinterest isolated error: ${pinterestStatus.error}`,
     ...(skippedCaptures.length > 0
       ? ['', '### Skipped Captures', ...skippedCaptures.map((s) => `- ${s.platform} (${s.gameId}): ${s.reason}`)]
       : []),
@@ -377,7 +477,10 @@ async function main() {
   appendStepSummary(md);
 
   console.log(JSON.stringify(report, null, 2));
-  if (failedPosts.length > 0 && canPublishLive) {
+  // Isolate Pinterest failures so Instagram & Facebook can continue independently;
+  // only fail the exit code if non-Pinterest channels failed or zero posts succeeded when live.
+  const nonPinterestFailed = failedPosts.some((f) => f.platform !== 'pinterest');
+  if (canPublishLive && (nonPinterestFailed || (scheduledPosts.length === 0 && failedPosts.length > 0))) {
     process.exitCode = 1;
   }
 }
