@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T12:09:11.327Z",
+  "updatedAt": "2026-12-07T12:21:02.301Z",
   "pinterestBoard": {
     "boardServiceId": "263742190617426967",
     "boardId": "6b16934eab59367380120117",
     "name": "gamestoplaysonline",
     "channelId": "6b167f9b5ead0a865d425181",
-    "verifiedAt": "2026-12-07T12:08:50.996Z"
+    "verifiedAt": "2026-12-07T12:20:47.070Z"
   },
   "entries": [
     {
@@ -74,6 +74,39 @@
       "bufferPostId": "6b16a1e7525e89171c636142",
       "status": "scheduled",
       "createdAt": "2026-12-07T12:09:11.327Z"
+    },
+    {
+      "gameId": "typing-speed-test",
+      "platform": "instagram",
+      "creativeId": "typing-test_instagram_20261207_cyber-challenge",
+      "captionHash": "cb2747e34bcaa94c",
+      "utmContent": "typing-test_instagram_20261207",
+      "scheduledDate": "2026-12-07T15:19:00.000Z",
+      "bufferPostId": "6b16a4ab5ff2ddc2b02367a7",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T12:20:59.133Z"
+    },
+    {
+      "gameId": "typing-practice",
+      "platform": "facebook",
+      "creativeId": "typing-practice_facebook_20261207_cyber-challenge",
+      "captionHash": "56a5e0972fc6e447",
+      "utmContent": "typing-practice_facebook_20261207",
+      "scheduledDate": "2026-12-09T04:27:00.000Z",
+      "bufferPostId": "6b16a4ac754e8a696a3dfd83",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T12:21:00.795Z"
+    },
+    {
+      "gameId": "reaction-time-test",
+      "platform": "pinterest",
+      "creativeId": "reaction-time-test_pinterest_20261207_cyber-challenge",
+      "captionHash": "2e84a83c6b6a4397",
+      "utmContent": "reaction-time-test_pinterest_20261207",
+      "scheduledDate": "2026-12-10T15:05:00.000Z",
+      "bufferPostId": "6b16a4ae702081a99870a650",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T12:21:02.301Z"
     }
   ]
 }
