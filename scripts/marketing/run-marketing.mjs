@@ -82,6 +82,34 @@ export class ExecutionBlockedError extends Error {
   }
 }
 
+export function buildPlatformPostMetadata({ platform, content }) {
+  if (platform === 'instagram') {
+    return {
+      instagram: {
+        type: 'post',
+        shouldShareToFeed: true,
+      },
+    };
+  }
+  if (platform === 'facebook') {
+    return {
+      facebook: {
+        type: 'post',
+      },
+    };
+  }
+  if (platform === 'pinterest') {
+    return {
+      pinterest: {
+        boardServiceId: content.boardServiceId,
+        title: content.pinTitle,
+        url: content.destinationUrl,
+      },
+    };
+  }
+  return {};
+}
+
 export function resolveExecutionMode({
   eventName = EVENT_NAME,
   dryRun = DRY_RUN,
@@ -361,18 +389,7 @@ async function main() {
         organizationId: organization.id,
       });
 
-      const metadata = {};
-      if (platform === 'instagram') {
-        metadata.instagram = { type: 'post' };
-      } else if (platform === 'facebook') {
-        metadata.facebook = { type: 'post' };
-      } else if (platform === 'pinterest') {
-        metadata.pinterest = {
-          boardServiceId: content.boardServiceId,
-          title: content.pinTitle,
-          url: content.destinationUrl,
-        };
-      }
+      const metadata = buildPlatformPostMetadata({ platform, content });
 
       let post;
       try {

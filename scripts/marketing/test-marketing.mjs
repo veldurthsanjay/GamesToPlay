@@ -14,7 +14,7 @@ import {
   setSavedPinterestBoard,
 } from './state.mjs';
 import { selectRotatedTemplate, TEMPLATE_STYLES } from './creative-generator.mjs';
-import { ExecutionBlockedError, resolveExecutionMode } from './run-marketing.mjs';
+import { buildPlatformPostMetadata, ExecutionBlockedError, resolveExecutionMode } from './run-marketing.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -439,6 +439,28 @@ await test('history persists and clears pinterestBoard cleanly', async () => {
   clearSavedPinterestBoard(reloaded);
   assert.equal(getSavedPinterestBoard(reloaded), null);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// 6. Platform metadata regression tests (Instagram shouldShareToFeed: true)
+await test('buildPlatformPostMetadata includes shouldShareToFeed: true for Instagram', async () => {
+  const igMeta = buildPlatformPostMetadata({ platform: 'instagram', content: {} });
+  assert.deepEqual(igMeta, {
+    instagram: {
+      type: 'post',
+      shouldShareToFeed: true,
+    },
+  });
+
+  const fbMeta = buildPlatformPostMetadata({ platform: 'facebook', content: {} });
+  assert.deepEqual(fbMeta, { facebook: { type: 'post' } });
+
+  const pinMeta = buildPlatformPostMetadata({
+    platform: 'pinterest',
+    content: { boardServiceId: 'svc_1', pinTitle: 'Title', destinationUrl: 'https://gamestoplay.online/games/2048' },
+  });
+  assert.deepEqual(pinMeta, {
+    pinterest: { boardServiceId: 'svc_1', title: 'Title', url: 'https://gamestoplay.online/games/2048' },
+  });
 });
 
 console.log(`\nALL ${passed} MARKETING TESTS PASSED.`);
