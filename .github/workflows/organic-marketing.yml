@@ -52,14 +52,14 @@ jobs:
 
     steps:
       - name: Checkout main repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - name: Verify Node, Chrome, and install npm dependencies
@@ -129,7 +129,7 @@ jobs:
 
       - name: Upload marketing previews & reports
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: organic-marketing-artifacts-${{ github.run_number }}
           path: artifacts/marketing/
