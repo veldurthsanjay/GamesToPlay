@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { BufferClient, BufferApiError, validateTrustedUploadUrl } from './buffer-client.mjs';
+import {
+  isDuplicateCampaign,
+  loadMarketingHistory,
+  MarketingStateError,
+  recordMarketingEntry,
+  saveMarketingHistory,
+} from './state.mjs';
+import { selectRotatedTemplate, TEMPLATE_STYLES } from './creative-generator.mjs';
+import { resolveExecutionMode } from './run-marketing.mjs';
+
+let passed = 0;
+async function test(name, fn) {
+  await fn();
+  passed++;
+  console.log(`PASS: ${name}`);
+}
+
+// 1. Upload destination host validation (never leak credentials)
+await test('validateTrustedUploadUrl rejects untrusted host and HTTP', async () => {
+  assert.throws(
+    () => validateTrustedUploadUrl('https://evil.example.com/upload/123'),
+    (e) => e instanceof BufferApiError && e.code === 'UNTRUSTED_UPLOAD_HOST'
+  );
+  assert.throws(
+    () => validateTrustedUploadUrl('http://uploads.buffer.com/upload/123'),
+    (e) => e instanceof BufferApiError && e.code === 'UNTRUSTED_UPLOAD_HOST'
+  );
+  const ok = validateTrustedUploadUrl('/uploads/abc123');
+  assert.equal(ok, 'https://uploads.buffer.com/uploads/abc123');
+});
+
+await test('tus upload never sends PATCH Authorization to untrusted Location host', async () => {
+  let patchCalled = false;
+  const mockFetch = async (url) => {
+    if (url === 'https://uploads.buffer.com') {
+      return new Response(null, {
+        status: 201,
+        headers: { location: 'https://attacker.invalid/steal-token' },
+      });
+    }
+    patchCalled = true;
+    return new Response(null, { status: 200 });
+  };
+  const client = new BufferClient('test-secret-key', { fetchImpl: mockFetch });
+  await assert.rejects(
+    () => client.uploadImageViaTus({ buffer: Buffer.from('png'), filename: 'a.png', organizationId: 'org1' }),
+    (e) => e instanceof BufferApiError && e.code === 'UNTRUSTED_UPLOAD_HOST'
+  );
+  assert.equal(patchCalled, false);
+});
+
+await test('tus upload parses asset id from 200 OK JSON body', async () => {
+  const mockFetch = async (url, init) => {
+    if (init.method === 'POST') {
+      return new Response(null, {
+        status: 201,
+        headers: { location: 'https://uploads.buffer.com/uploads/u1' },
+      });
+    }
+    return new Response(JSON.stringify({ id: 'asset_json_999' }), { status: 200 });
+  };
+  const client = new BufferClient('test-secret-key', { fetchImpl: mockFetch });
+  const res = await client.uploadImageViaTus({ buffer: Buffer.from('png'), filename: 'a.png', organizationId: 'org1' });
+  assert.equal(res.assetId, 'asset_json_999');
+});
+
+// 2. Mocked Buffer API errors (401, 429 retry, createPost no-retry, reconciliation by campaignId)
+await test('HTTP 401 fails immediately without retrying', async () => {
+  let calls = 0;
+  const mockFetch = async () => {
+    calls++;
+    return new Response('Unauthorized', { status: 401 });
+  };
+  const client = new BufferClient('bad-key', { fetchImpl: mockFetch });
+  await assert.rejects(() => client.getOrganizations(), (e) => e instanceof BufferApiError && e.code === 'AUTH_ERROR');
+  assert.equal(calls, 1);
+});
+
+await test('HTTP 429 retries safe idempotent query and succeeds', async () => {
+  let calls = 0;
+  const mockFetch = async () => {
+    calls++;
+    if (calls === 1) {
+      return new Response('Rate limited', { status: 429, headers: { 'retry-after': '0' } });
+    }
+    return new Response(JSON.stringify({ data: { account: { organizations: [{ id: 'org1', name: 'Main' }] } } }), { status: 200 });
+  };
+  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  const orgs = await client.getOrganizations();
+  assert.equal(calls, 2);
+  assert.equal(orgs[0].id, 'org1');
+});
+
+await test('createPost never retries on ambiguous 500 and reconciles by unique campaignId', async () => {
+  let createCalls = 0;
+  const mockFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.query.includes('CreateMarketingPost')) {
+      createCalls++;
+      return new Response('Bad Gateway', { status: 502 });
+    }
+    if (body.query.includes('GetChannelPosts')) {
+      return new Response(
+        JSON.stringify({
+          data: {
+            posts: {
+              edges: [
+                {
+                  node: {
+                    id: 'post_other',
+                    text: 'Play 2048 at https://gamestoplay.online/games/2048?utm_content=2048_facebook_20261201',
+                    dueAt: '2026-12-01T14:00:00Z',
+                  },
+                },
+                {
+                  node: {
+                    id: 'post_exact_match',
+                    text: 'Play 2048 at https://gamestoplay.online/games/2048?utm_content=2048_facebook_20261207',
+                    dueAt: '2026-12-07T14:00:00Z',
+                  },
+                },
+              ],
+            },
+          },
+        }),
+        { status: 200 }
+      );
+    }
+    throw new Error('Unexpected query');
+  };
+
+  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  await assert.rejects(
+    () => client.createPost({ channelId: 'ch1', text: 'Play 2048' }),
+    (e) => e instanceof BufferApiError && e.ambiguous === true
+  );
+  assert.equal(createCalls, 1);
+
+  const reconciled = await client.reconcileRecentPost('org1', 'ch1', {
+    campaignId: '2048_facebook_20261207',
+    captionText: 'Play 2048 ...',
+  });
+  assert.equal(reconciled?.id, 'post_exact_match');
+});
+
+// 3. Persistent history strictness & duplicate prevention
+await test('loadMarketingHistory throws on missing (when required) or corrupted JSON', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtp-state-test-'));
+  const missingFile = path.join(dir, 'missing.json');
+  assert.throws(() => loadMarketingHistory(missingFile, { requireExisting: true }), MarketingStateError);
+
+  const corruptFile = path.join(dir, 'corrupt.json');
+  fs.writeFileSync(corruptFile, '{not valid json', 'utf8');
+  assert.throws(() => loadMarketingHistory(corruptFile, { requireExisting: false }), MarketingStateError);
+
+  const validFile = path.join(dir, 'history.json');
+  const h = { schemaVersion: 1, updatedAt: null, entries: [] };
+  recordMarketingEntry(h, {
+    gameId: 'sudoku',
+    platform: 'instagram',
+    creativeId: 'sudoku_instagram_20261207_neon-arcade',
+    captionHash: 'hash_abc',
+    utmContent: 'sudoku_instagram_20261207',
+    scheduledDate: new Date().toISOString(),
+    bufferPostId: 'p1',
+    status: 'scheduled',
+  });
+  saveMarketingHistory(validFile, h);
+  const reloaded = loadMarketingHistory(validFile, { requireExisting: true });
+  assert.equal(reloaded.entries.length, 1);
+  assert.equal(isDuplicateCampaign({ history: reloaded, gameId: 'sudoku', platform: 'instagram', captionHash: 'other' }), true);
+  assert.equal(isDuplicateCampaign({ history: reloaded, gameId: '2048', platform: 'instagram', captionHash: 'hash_abc' }), true);
+  assert.equal(isDuplicateCampaign({ history: reloaded, gameId: 'sudoku', platform: 'facebook', captionHash: 'other' }), false);
+
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// 4. Template rotation & execution mode separation
+await test('selectRotatedTemplate rotates across campaigns per platform', async () => {
+  const historyEntries = [
+    { platform: 'instagram', creativeId: 'g1_instagram_20261206_neon-arcade' },
+  ];
+  const next = selectRotatedTemplate({ platform: 'instagram', historyEntries, stepIndex: 0 });
+  assert.equal(next.id, TEMPLATE_STYLES[1].id);
+});
+
+await test('resolveExecutionMode separates controlled test from recurring automation', async () => {
+  assert.throws(
+    () => resolveExecutionMode({ dryRun: false, offlinePreview: false, controlledTestMode: true, controlledTestApproved: false }),
+    /CONTROLLED_TEST_APPROVED/
+  );
+  const ct = resolveExecutionMode({
+    dryRun: false,
+    offlinePreview: false,
+    controlledTestMode: true,
+    controlledTestApproved: true,
+    recurringEnabled: false,
+  });
+  assert.equal(ct.mode, 'LIVE_CONTROLLED_TEST');
+  assert.equal(ct.canPublishLive, true);
+
+  const schedDefault = resolveExecutionMode({
+    dryRun: false,
+    offlinePreview: false,
+    controlledTestMode: false,
+    recurringEnabled: false,
+  });
+  assert.equal(schedDefault.mode, 'DRY_RUN_RECURRING_DISABLED');
+  assert.equal(schedDefault.canPublishLive, false);
+});
+
+console.log(`\nALL ${passed} MARKETING TESTS PASSED.`);

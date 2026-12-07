@@ -1,0 +1,136 @@
+name: Organic Social Marketing Automation
+
+on:
+  schedule:
+    # Mon-Fri 14:00 UTC (5 posts/week rolling queue cadence; stays dry-run unless MARKETING_RECURRING_ENABLED=true)
+    - cron: '0 14 * * 1-5'
+    # Weekly summary report every Sunday 15:00 UTC
+    - cron: '0 15 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run without publishing to Buffer (default true)'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      controlled_test:
+        description: 'Controlled test mode (1 post max per selected channel; never enables recurring automation)'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      platforms:
+        description: 'Comma-separated target platforms'
+        required: true
+        default: 'instagram,facebook,pinterest'
+        type: string
+      report_only:
+        description: 'Generate weekly report only without scheduling posts'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: organic-marketing-queue
+  cancel-in-progress: false
+
+jobs:
+  marketing-automation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout main repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Verify Node, Chrome, and install npm dependencies
+        shell: bash
+        run: |
+          node -v
+          npm ci
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
+            echo "Chrome not found; installing chromium-browser..."
+            sudo apt-get update && sudo apt-get install -y chromium-browser
+          fi
+          command -v google-chrome || command -v chromium || command -v chromium-browser
+
+      - name: Checkout or auto-initialize isolated marketing-state branch
+        shell: bash
+        run: |
+          if git ls-remote --exit-code --heads origin marketing-state >/dev/null 2>&1; then
+            git fetch origin marketing-state
+            git worktree add .marketing-state origin/marketing-state
+          else
+            echo "Initializing dedicated marketing-state orphan branch in isolated worktree..."
+            git worktree add --orphan -b marketing-state .marketing-state
+            find .marketing-state -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+            printf '{"schemaVersion":1,"updatedAt":null,"entries":[]}\n' > .marketing-state/history.json
+            git -C .marketing-state config user.name "github-actions[bot]"
+            git -C .marketing-state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C .marketing-state add history.json
+            git -C .marketing-state commit -m "chore(marketing): initialize marketing-state branch"
+            git -C .marketing-state push origin marketing-state
+          fi
+
+      - name: Run Organic Marketing Engine
+        if: ${{ github.event.inputs.report_only != 'true' && github.event.schedule != '0 15 * * 0' }}
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          OFFLINE_PREVIEW_MODE: 'false'
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || (vars.MARKETING_RECURRING_ENABLED == 'true' && 'false' || 'true') }}
+          MARKETING_RECURRING_ENABLED: ${{ vars.MARKETING_RECURRING_ENABLED || 'false' }}
+          CONTROLLED_TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.controlled_test || 'false' }}
+          CONTROLLED_TEST_APPROVED: ${{ vars.MARKETING_CONTROLLED_TEST_APPROVED || 'false' }}
+          TARGET_PLATFORMS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.platforms || 'instagram,facebook,pinterest' }}
+          MARKETING_STATE_DIR: .marketing-state
+          MARKETING_OUTPUT_DIR: artifacts/marketing
+        run: node scripts/marketing/run-marketing.mjs
+
+      - name: Generate Weekly Marketing Report
+        if: ${{ github.event.inputs.report_only == 'true' || github.event.schedule == '0 15 * * 0' }}
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          MARKETING_STATE_DIR: .marketing-state
+          MARKETING_OUTPUT_DIR: artifacts/marketing
+        run: node scripts/marketing/weekly-report.mjs
+
+      - name: Persist marketing-state branch (without touching main)
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          if [ -f .marketing-state/history.json ]; then
+            git -C .marketing-state config user.name "github-actions[bot]"
+            git -C .marketing-state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C .marketing-state add history.json
+            if ! git -C .marketing-state diff --cached --quiet; then
+              git -C .marketing-state commit -m "chore(marketing): update persistent campaign history"
+              git -C .marketing-state push origin HEAD:marketing-state
+            fi
+          fi
+
+      - name: Upload marketing previews & reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: organic-marketing-artifacts-${{ github.run_number }}
+          path: artifacts/marketing/
+          retention-days: 14
