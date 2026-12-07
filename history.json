@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T11:57:51.980Z",
+  "updatedAt": "2026-12-07T12:09:11.327Z",
   "pinterestBoard": {
     "boardServiceId": "263742190617426967",
     "boardId": "6b16934eab59367380120117",
     "name": "gamestoplaysonline",
     "channelId": "6b167f9b5ead0a865d425181",
-    "verifiedAt": "2026-12-07T11:57:29.966Z"
+    "verifiedAt": "2026-12-07T12:08:50.996Z"
   },
   "entries": [
     {
@@ -41,6 +41,39 @@
       "bufferPostId": null,
       "status": "failed",
       "createdAt": "2026-12-07T11:57:51.980Z"
+    },
+    {
+      "gameId": "typing-speed-test",
+      "platform": "instagram",
+      "creativeId": "typing-test_instagram_20261207_daily-spotlight",
+      "captionHash": "cb2747e34bcaa94c",
+      "utmContent": "typing-test_instagram_20261207",
+      "scheduledDate": "2026-12-07T12:08:49.950Z",
+      "bufferPostId": null,
+      "status": "failed",
+      "createdAt": "2026-12-07T12:09:09.467Z"
+    },
+    {
+      "gameId": "typing-race",
+      "platform": "facebook",
+      "creativeId": "typing-race_facebook_20261207_neon-arcade",
+      "captionHash": "722ede9a7a195a25",
+      "utmContent": "typing-race_facebook_20261207",
+      "scheduledDate": "2026-12-08T02:36:00.000Z",
+      "bufferPostId": "6b16a1e6a9bc98d39db70be6",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T12:09:10.365Z"
+    },
+    {
+      "gameId": "number-typing-test",
+      "platform": "pinterest",
+      "creativeId": "number-typing-test_pinterest_20261207_emerald-arena",
+      "captionHash": "e24c8ca4d1caccb6",
+      "utmContent": "number-typing-test_pinterest_20261207",
+      "scheduledDate": "2026-12-09T09:09:00.000Z",
+      "bufferPostId": "6b16a1e7525e89171c636142",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T12:09:11.327Z"
     }
   ]
 }
