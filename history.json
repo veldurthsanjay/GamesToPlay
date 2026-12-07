@@ -1,12 +1,18 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T12:21:02.301Z",
+  "updatedAt": "2026-12-07T14:27:32.447Z",
   "pinterestBoard": {
     "boardServiceId": "263742190617426967",
     "boardId": "6b16934eab59367380120117",
     "name": "gamestoplaysonline",
     "channelId": "6b167f9b5ead0a865d425181",
-    "verifiedAt": "2026-12-07T12:20:47.070Z"
+    "verifiedAt": "2026-12-07T14:20:16.085Z"
+  },
+  "aiUsage": {
+    "date": "2026-12-07",
+    "requestCount": 16,
+    "totalCost": 0,
+    "modelsUsed": []
   },
   "entries": [
     {
@@ -107,6 +113,39 @@
       "bufferPostId": "6b16a4ae702081a99870a650",
       "status": "scheduled",
       "createdAt": "2026-12-07T12:21:02.301Z"
+    },
+    {
+      "gameId": "keyboard-tester",
+      "platform": "instagram",
+      "creativeId": "keyboard-tester_instagram_20261207_competitive_challenge_emerald-arena",
+      "captionHash": "665ed29801478da9",
+      "utmContent": "keyboard-tester_instagram_20261207",
+      "scheduledDate": "2026-12-08T13:34:00.000Z",
+      "bufferPostId": "6b16c252aa2934106ff43960",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T14:27:30.551Z"
+    },
+    {
+      "gameId": "falling-words",
+      "platform": "facebook",
+      "creativeId": "falling-words_facebook_20261207_competitive_challenge_neon-arcade",
+      "captionHash": "01cf2ef69c2e553a",
+      "utmContent": "falling-words_facebook_20261207",
+      "scheduledDate": "2026-12-10T03:41:00.000Z",
+      "bufferPostId": "6b16c253784f31f9487f7565",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T14:27:31.317Z"
+    },
+    {
+      "gameId": "highway-racer",
+      "platform": "pinterest",
+      "creativeId": "highway-racer_pinterest_20261207_competitive_challenge_daily-spotlight",
+      "captionHash": "4827165ec11684e0",
+      "utmContent": "highway-racer_pinterest_20261207",
+      "scheduledDate": "2026-12-11T10:53:00.000Z",
+      "bufferPostId": "6b16c25447b9bc0d1dc87203",
+      "status": "scheduled",
+      "createdAt": "2026-12-07T14:27:32.447Z"
     }
   ]
 }
