@@ -40,7 +40,7 @@ await test('validateTrustedUploadUrl rejects untrusted host and HTTP', async () 
 await test('tus upload never sends PATCH Authorization to untrusted Location host', async () => {
   let patchCalled = false;
   const mockFetch = async (url) => {
-    if (url === 'https://uploads.buffer.com') {
+    if (url === 'https://uploads.buffer.com/uploads') {
       return new Response(null, {
         status: 201,
         headers: { location: 'https://attacker.invalid/steal-token' },

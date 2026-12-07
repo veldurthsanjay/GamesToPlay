@@ -11,7 +11,7 @@
  */
 
 const BUFFER_GRAPHQL_URL = 'https://api.buffer.com';
-const BUFFER_UPLOAD_URL = 'https://uploads.buffer.com';
+const BUFFER_UPLOAD_URL = 'https://uploads.buffer.com/uploads';
 const TRUSTED_UPLOAD_HOST = 'uploads.buffer.com';
 const REQUEST_TIMEOUT_MS = 20_000;
 const FREE_PLAN_QUEUE_LIMIT = 10;
@@ -436,7 +436,7 @@ export class BufferClient {
   }
 
   /**
-   * Uploads image bytes to Buffer's official tus upload service (https://uploads.buffer.com).
+   * Uploads image bytes to Buffer's official tus upload service (https://uploads.buffer.com/uploads).
    * Validates the Location host before sending Authorization headers on PATCH.
    * Parses the completed asset object ID from the 200 OK JSON body.
    */
@@ -519,13 +519,13 @@ export class BufferClient {
       createRes.headers?.get?.('buffer-asset-id') ||
       null;
 
-    if (!assetId) {
+    if (!assetId || typeof assetId !== 'string' || !assetId.trim()) {
       throw new BufferApiError('Buffer tus upload completed without returning an asset ID in body or headers', {
         code: 'UPLOAD_NO_ASSET_ID',
       });
     }
 
-    return { assetId, uploadUrl: resolvedUploadUrl };
+    return { assetId: assetId.trim(), uploadUrl: resolvedUploadUrl };
   }
 
   /**
