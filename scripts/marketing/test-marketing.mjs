@@ -15,6 +15,10 @@ import {
 } from './state.mjs';
 import { selectRotatedTemplate, TEMPLATE_STYLES } from './creative-generator.mjs';
 import { buildPlatformPostMetadata, ExecutionBlockedError, resolveExecutionMode } from './run-marketing.mjs';
+import { isStrictlyFreeModel, OpenRouterClient, OpenRouterError } from './openrouter-client.mjs';
+import { sanitizeSvg } from './svg-sanitizer.mjs';
+import { validateCreativeQa } from './creative-qa.mjs';
+import { selectGameForCampaign } from './game-discovery.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -461,6 +465,78 @@ await test('buildPlatformPostMetadata includes shouldShareToFeed: true for Insta
   assert.deepEqual(pinMeta, {
     pinterest: { boardServiceId: 'svc_1', title: 'Title', url: 'https://gamestoplay.online/games/2048' },
   });
+});
+
+// 7. V2 OpenRouter free-only enforcement, SVG sanitizer, QA, and category rotation
+await test('isStrictlyFreeModel rejects paid models and accepts openrouter/free', async () => {
+  assert.equal(isStrictlyFreeModel({ id: 'openrouter/free', pricing: { prompt: '0', completion: '0' } }), true);
+  assert.equal(isStrictlyFreeModel({ id: 'google/gemma-4-31b-it:free', pricing: { prompt: '0', completion: '0' } }), true);
+  assert.equal(isStrictlyFreeModel({ id: 'openai/gpt-4o', pricing: { prompt: '0.0000025', completion: '0.00001' } }), false);
+});
+
+await test('OpenRouterClient enforces daily budget and rejects non-zero cost', async () => {
+  const mockFetch = async (url) => {
+    if (url.endsWith('/models')) {
+      return new Response(JSON.stringify({ data: [{ id: 'openrouter/free', pricing: { prompt: '0', completion: '0' } }] }), { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({
+        model: 'openrouter/free',
+        usage: { cost: 0.01 },
+        choices: [{ message: { content: '{"headline":"Test"}' } }],
+      }),
+      { status: 200 }
+    );
+  };
+  const client = new OpenRouterClient('or-test-key', { dailyBudget: 1, fetchImpl: mockFetch });
+  await assert.rejects(
+    () => client.generateJsonCompletion({ systemPrompt: 's', userPrompt: 'u' }),
+    (e) => e instanceof OpenRouterError && e.code === 'NON_ZERO_COST'
+  );
+  assert.equal(client.getRemainingBudget(), 0);
+  await assert.rejects(
+    () => client.generateJsonCompletion({ systemPrompt: 's', userPrompt: 'u' }),
+    (e) => e instanceof OpenRouterError && e.code === 'BUDGET_EXHAUSTED'
+  );
+});
+
+await test('sanitizeSvg blocks scripts/external URLs and allows safe geometric SVG', async () => {
+  assert.equal(sanitizeSvg('<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>').safe, false);
+  assert.equal(sanitizeSvg('<svg viewBox="0 0 10 10"><rect onload="x()" /></svg>').safe, false);
+  assert.equal(sanitizeSvg('<svg viewBox="0 0 10 10"><foreignObject></foreignObject></svg>').safe, false);
+  assert.equal(sanitizeSvg('<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="40" fill="#A3E635" /></svg>').safe, true);
+});
+
+await test('validateCreativeQa rejects corrupted/undersized PNG and invalid UTM', async () => {
+  const res = validateCreativeQa({
+    pngBuffer: Buffer.from('not-a-png'),
+    expectedDimensions: { width: 1080, height: 1350 },
+    domMetrics: { ok: true, reasons: [] },
+    game: { name: 'Sudoku' },
+    platform: 'instagram',
+    brief: { colorPalette: { bg: '#0B1120', accent: '#A3E635', accentText: '#0B1120' } },
+    captionText: 'Play Sudoku free at gamestoplay.online',
+    destinationUrl: 'https://gamestoplay.online/games/sudoku?utm_source=wrong',
+    creativeId: 'c1',
+  });
+  assert.equal(res.passed, false);
+  assert.equal(res.failures.includes('invalid_or_corrupted_png'), true);
+});
+
+await test('selectGameForCampaign avoids repeating typing games consecutively', async () => {
+  const games = [
+    { id: 'typing-speed-test', category: 'typing', isTwoPlayer: false, isDailyChallenge: false },
+    { id: 'sudoku', category: 'brain', isTwoPlayer: false, isDailyChallenge: true },
+  ];
+  const historyEntries = [{ gameId: 'typing-race', platform: 'instagram', status: 'scheduled' }];
+  const gamesWithRecent = [...games, { id: 'typing-race', category: 'typing' }];
+  const picked = selectGameForCampaign({
+    games: gamesWithRecent,
+    platform: 'instagram',
+    contentType: 'game_of_the_day',
+    historyEntries,
+  });
+  assert.equal(picked.id, 'sudoku');
 });
 
 console.log(`\nALL ${passed} MARKETING TESTS PASSED.`);

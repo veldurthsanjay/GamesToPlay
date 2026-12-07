@@ -45,6 +45,14 @@ on:
         options:
           - 'false'
           - 'true'
+      preview_v2:
+        description: 'Generate 15 V2 AI preview images (5 games x 3 platforms) without publishing'
+        required: true
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write
@@ -99,10 +107,18 @@ jobs:
             git -C .marketing-state push origin marketing-state
           fi
 
+      - name: Run V2 15-Image Preview Only (No Publishing)
+        if: ${{ inputs.preview_v2 == 'true' }}
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MARKETING_OUTPUT_DIR: artifacts/marketing/preview-v2
+        run: node scripts/marketing/preview-v2.mjs
+
       - name: Run Organic Marketing Engine
-        if: ${{ inputs.report_only != 'true' && github.event.schedule != '0 15 * * 0' }}
+        if: ${{ inputs.preview_v2 != 'true' && inputs.report_only != 'true' && github.event.schedule != '0 15 * * 0' }}
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OFFLINE_PREVIEW_MODE: 'false'
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
@@ -117,7 +133,7 @@ jobs:
         run: node scripts/marketing/run-marketing.mjs
 
       - name: Generate Weekly Marketing Report
-        if: ${{ inputs.report_only == 'true' || github.event.schedule == '0 15 * * 0' }}
+        if: ${{ inputs.preview_v2 != 'true' && (inputs.report_only == 'true' || github.event.schedule == '0 15 * * 0') }}
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           MARKETING_STATE_DIR: .marketing-state

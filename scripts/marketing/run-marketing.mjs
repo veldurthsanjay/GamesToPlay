@@ -5,6 +5,8 @@ import { BufferClient, BufferApiError } from './buffer-client.mjs';
 import { discoverPlayableGames, selectGameForCampaign } from './game-discovery.mjs';
 import { generateCampaignContent, pickContentTypeForDate } from './captions.mjs';
 import { generateCreatives, PLATFORM_DIMENSIONS } from './creative-generator.mjs';
+import { OpenRouterClient } from './openrouter-client.mjs';
+import { createGameCreativeBrief } from './ai-creative-director.mjs';
 import {
   clearSavedPinterestBoard,
   getSavedPinterestBoard,
@@ -292,6 +294,11 @@ async function main() {
   const duplicatesSkipped = [];
   const sameRunGames = new Set();
 
+  const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const openRouterClient = openRouterKey
+    ? new OpenRouterClient(openRouterKey, { dailyBudget: 15, usageState: history.aiUsage || null })
+    : null;
+
   for (const platform of TARGET_PLATFORMS) {
     if (platform === 'pinterest' && requireBufferValidation && !pinterestStatus.ok) {
       continue;
@@ -315,6 +322,15 @@ async function main() {
     });
     sameRunGames.add(game.id);
 
+    const brief = await createGameCreativeBrief({
+      game,
+      contentType,
+      date: now,
+      openRouterClient,
+      conceptIndex: tasks.length,
+      pinterestBoards: chInfo?.resolvedBoard ? [chInfo.resolvedBoard] : chInfo?.boards || [],
+    });
+
     const content = generateCampaignContent({
       game,
       platform,
@@ -322,6 +338,9 @@ async function main() {
       date: now,
       pinterestBoards: chInfo?.resolvedBoard ? [chInfo.resolvedBoard] : chInfo?.boards || [],
     });
+    content.text = brief.captions[platform] || content.text;
+    content.headline = brief.headline || content.headline;
+    content.cta = brief.cta || content.cta;
 
     if (
       isDuplicateCampaign({
@@ -335,16 +354,22 @@ async function main() {
       continue;
     }
 
-    tasks.push({ game, platform, content });
+    tasks.push({ game, platform, content, brief });
   }
 
-  // 5. Capture verified gameplay screenshots & render rotated platform creatives
+  if (openRouterClient) {
+    history.aiUsage = openRouterClient.usage;
+    if (canPublishLive) {
+      saveMarketingHistory(HISTORY_PATH, history);
+    }
+  }
+
+  // 5. Render V2 AI-directed vector creatives & validate via automated QA
   const creativesDir = path.join(OUTPUT_DIR, 'creatives');
   const { creatives, skippedCaptures } = tasks.length > 0
     ? await generateCreatives({
         tasks,
         outputDir: creativesDir,
-        captureBaseUrl: CAPTURE_BASE_URL,
         historyEntries: history.entries,
       })
     : { creatives: [], skippedCaptures: [] };

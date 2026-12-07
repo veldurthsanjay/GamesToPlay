@@ -80,6 +80,14 @@ export function selectGameForCampaign({ games, platform, contentType, historyEnt
     .filter((e) => e.platform === platform && e.status !== 'failed')
     .map((e) => e.gameId);
 
+  const gameById = new Map(games.map((g) => [g.id, g]));
+  const recentCategories = new Set(
+    recentForPlatform
+      .slice(-4)
+      .map((id) => gameById.get(id)?.category)
+      .filter(Boolean)
+  );
+
   const recentSet = new Set(recentForPlatform);
   let pool = games.filter((g) => !recentSet.has(g.id) && !excludeGameIds.has(g.id));
 
@@ -96,7 +104,11 @@ export function selectGameForCampaign({ games, platform, contentType, historyEnt
     pool = games;
   }
 
-  const themed = pool.filter((g) => {
+  // Prefer categories that were NOT used in the last 4 campaigns on this platform (avoids repeating typing games)
+  const categoryBalancedPool = pool.filter((g) => !recentCategories.has(g.category));
+  const rotationPool = categoryBalancedPool.length > 0 ? categoryBalancedPool : pool;
+
+  const themed = rotationPool.filter((g) => {
     switch (contentType) {
       case 'typing_speed_challenge':
         return g.category === 'typing' || g.category === 'speed';

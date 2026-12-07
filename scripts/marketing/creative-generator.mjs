@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { renderGameVectorArtwork } from './artwork-extractor.mjs';
+import { validateCreativeQa } from './creative-qa.mjs';
 
 export const PLATFORM_DIMENSIONS = {
   instagram: { width: 1080, height: 1350, label: 'Instagram Portrait' },
@@ -16,10 +18,6 @@ export const TEMPLATE_STYLES = [
   { id: 'emerald-arena', bg: '#091916', surface: '#122B26', accent: '#34D399', accentText: '#022C22', secondary: '#A3E635' },
 ];
 
-/**
- * Selects the next least-recently-used creative template for a platform
- * so creatives rotate across campaigns instead of repeating the same template.
- */
 export function selectRotatedTemplate({ platform, historyEntries = [], stepIndex = 0 }) {
   const recentTemplates = historyEntries
     .filter((e) => e.platform === platform && typeof e.creativeId === 'string')
@@ -87,12 +85,11 @@ async function waitForPort(url, timeoutMs = 15_000) {
 class HeadlessRenderer {
   constructor(port = 9341) {
     this.port = port;
-    this.tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'gtp-mkt-cdp-'));
+    this.tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'gtp-mkt-v2-'));
     this.chrome = null;
     this.ws = null;
     this.nextId = 0;
     this.pending = new Map();
-    this.lastDocStatus = null;
   }
 
   async start() {
@@ -137,17 +134,11 @@ class HeadlessRenderer {
         this.pending.delete(msg.id);
         if (msg.error) reject(new Error(msg.error.message));
         else resolve(msg.result);
-      } else if (msg.method === 'Network.responseReceived' && msg.params?.type === 'Document') {
-        this.lastDocStatus = msg.params.response?.status ?? null;
       }
     });
 
     await this.send('Page.enable');
     await this.send('Runtime.enable');
-    await this.send('Network.enable');
-    await this.send('Emulation.setUserAgentOverride', {
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    });
   }
 
   send(method, params = {}) {
@@ -158,71 +149,7 @@ class HeadlessRenderer {
     });
   }
 
-  async captureGenuineGameplayScreenshot(gameUrl) {
-    this.lastDocStatus = null;
-    await this.send('Emulation.setDeviceMetricsOverride', {
-      width: 1280,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-    await this.send('Page.navigate', { url: gameUrl });
-    await sleep(2200);
-
-    if (this.lastDocStatus !== null && this.lastDocStatus >= 400) {
-      throw new Error(`Game URL returned HTTP ${this.lastDocStatus}: ${gameUrl}`);
-    }
-
-    // Dismiss consent banner if shown so screenshot cleanly captures the game stage
-    await this.send('Runtime.evaluate', {
-      expression: `(() => {
-        const decline = Array.from(document.querySelectorAll('aside[aria-label="Analytics consent"] button')).find(b => /Decline/i.test(b.textContent));
-        if (decline) decline.click();
-      })()`,
-    });
-    await sleep(300);
-
-    // Verify page loaded cleanly and an actual game-stage element is rendered
-    const validation = await this.send('Runtime.evaluate', {
-      expression: `(() => {
-        if (document.readyState !== 'complete') return { ok: false, reason: 'document_not_complete' };
-        if (/Game or Page Not Found|404/i.test(document.title || '') || document.body.innerText.includes('Game or Page Not Found')) {
-          return { ok: false, reason: 'rendered_404_page' };
-        }
-        const stage = document.querySelector('#game-stage, [data-game-stage], main section');
-        if (!stage) return { ok: false, reason: 'missing_game_stage_element' };
-        stage.scrollIntoView({ block: 'center' });
-        const r = stage.getBoundingClientRect();
-        if (r.width < 200 || r.height < 150) {
-          return { ok: false, reason: 'game_stage_too_small_' + Math.round(r.width) + 'x' + Math.round(r.height) };
-        }
-        return {
-          ok: true,
-          clip: {
-            x: Math.max(0, Math.round(r.left)),
-            y: Math.max(0, Math.round(r.top)),
-            width: Math.min(1200, Math.round(r.width)),
-            height: Math.min(720, Math.round(r.height)),
-          },
-        };
-      })()`,
-      returnByValue: true,
-    });
-
-    const val = validation?.result?.value;
-    if (!val || !val.ok) {
-      throw new Error(`Invalid gameplay capture for ${gameUrl}: ${val?.reason || 'unknown'}`);
-    }
-
-    await sleep(300);
-    const shot = await this.send('Page.captureScreenshot', {
-      format: 'png',
-      clip: { ...val.clip, scale: 1 },
-    });
-    return Buffer.from(shot.data, 'base64');
-  }
-
-  async renderHtmlToPng(html, width, height) {
+  async renderAndValidateHtml(html, width, height, gameName) {
     await this.send('Emulation.setDeviceMetricsOverride', {
       width,
       height,
@@ -234,12 +161,44 @@ class HeadlessRenderer {
       frameId: frameTree.frame.id,
       html,
     });
-    await sleep(250);
+    await sleep(220);
+
+    const domRes = await this.send('Runtime.evaluate', {
+      expression: `(() => {
+        const reasons = [];
+        const bodyText = document.body.innerText || '';
+        if (!bodyText.includes('GamesToPlay')) reasons.push('missing_brand_name');
+        if (!bodyText.includes('gamestoplay.online')) reasons.push('missing_domain');
+        if (!bodyText.toLowerCase().includes(${JSON.stringify(gameName.toLowerCase())})) reasons.push('missing_game_title');
+
+        for (const sel of ['.headline', '.supporting', '.cta-bar']) {
+          const el = document.querySelector(sel);
+          if (!el) { reasons.push('missing_' + sel); continue; }
+          if (el.scrollWidth > el.clientWidth + 4) reasons.push('horizontal_clip_' + sel);
+          if (el.scrollHeight > el.clientHeight + 10) reasons.push('vertical_clip_' + sel);
+          const rect = el.getBoundingClientRect();
+          if (rect.bottom > ${height} + 2 || rect.right > ${width} + 2) {
+            reasons.push('viewport_overflow_' + sel);
+          }
+        }
+
+        const svgCount = document.querySelectorAll('.artwork-stage svg').length;
+        if (svgCount === 0) reasons.push('missing_vector_artwork');
+
+        return { ok: reasons.length === 0, reasons };
+      })()`,
+      returnByValue: true,
+    });
+
     const shot = await this.send('Page.captureScreenshot', {
       format: 'png',
       clip: { x: 0, y: 0, width, height, scale: 1 },
     });
-    return Buffer.from(shot.data, 'base64');
+
+    return {
+      pngBuffer: Buffer.from(shot.data, 'base64'),
+      domMetrics: domRes?.result?.value || { ok: false, reasons: ['dom_eval_failed'] },
+    };
   }
 
   async stop() {
@@ -257,131 +216,245 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function buildCreativeHtml({ game, platform, content, screenshotBase64, template }) {
-  const { width, height } = PLATFORM_DIMENSIONS[platform];
-  const isLandscape = width > height;
-  const ctaText = platform === 'instagram' ? 'Link in Bio · gamestoplay.online' : `${content.cta} · gamestoplay.online`;
-  const badges = [game.categoryLabel, game.isTwoPlayer ? '2-Player' : null, 'No Sign-Up', 'Free']
-    .filter(Boolean)
-    .slice(0, 3);
+function getConceptLabel(concept) {
+  const map = {
+    premium_gaming_ad: 'Featured Browser Game',
+    brain_teaser_challenge: 'Brain Teaser Challenge',
+    arcade_illustration: 'Arcade Classic',
+    minimalist_poster: 'Instant Browser Play',
+    competitive_challenge: 'Skill & Speed Challenge',
+    daily_challenge: 'Daily Challenge',
+    game_discovery: 'Discover Free Games',
+    interactive_puzzle_post: 'Logic & Puzzle Pick',
+  };
+  return map[concept] || 'Free Browser Game';
+}
 
-  return `<!doctype html>
+function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
+  const { width, height } = PLATFORM_DIMENSIONS[platform];
+  const pal = brief.colorPalette;
+  const conceptLabel = getConceptLabel(brief.marketingConcept);
+  const ctaText = platform === 'instagram' ? `${brief.cta} · Link in Bio` : `${brief.cta}`;
+  const accentDecor = brief.accentSvg
+    ? `<div class="ai-accent" aria-hidden="true">${brief.accentSvg}</div>`
+    : '';
+  const badges = [conceptLabel, game.categoryLabel, 'Free · No Sign-Up'];
+
+  if (platform === 'facebook') {
+    // 1200x630 Native Landscape Split Poster
+    return `<!doctype html>
 <html>
-<head>
-<meta charset="utf-8" />
+<head><meta charset="utf-8" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    width: ${width}px;
-    height: ${height}px;
-    overflow: hidden;
+    width: ${width}px; height: ${height}px; overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(circle at 85% 15%, ${template.secondary}26 0%, transparent 45%),
-                radial-gradient(circle at 15% 85%, ${template.accent}22 0%, transparent 45%),
-                ${template.bg};
+    background: radial-gradient(circle at 88% 18%, ${pal.secondary}28 0%, transparent 48%),
+                radial-gradient(circle at 12% 88%, ${pal.accent}22 0%, transparent 45%),
+                ${pal.bg};
     color: #F8FAFC;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: ${isLandscape ? '38px 46px' : '54px 52px'};
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 34px 44px; position: relative;
   }
-  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .brand-pill { display: inline-flex; align-items: center; gap: 12px; font-weight: 800; font-size: ${isLandscape ? '24px' : '28px'}; letter-spacing: -0.02em; }
-  .logo-box { width: ${isLandscape ? '42px' : '48px'}; height: ${isLandscape ? '42px' : '48px'}; border-radius: 12px; background: #131C2E; border: 2px solid ${template.accent}; display: flex; align-items: center; justify-content: center; color: ${template.accent}; font-size: ${isLandscape ? '22px' : '24px'}; }
-  .domain-tag { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: ${isLandscape ? '18px' : '20px'}; font-weight: 700; color: ${template.accent}; background: ${template.surface}; border: 1px solid ${template.accent}55; padding: 8px 16px; border-radius: 999px; }
-  .main-grid { display: ${isLandscape ? 'grid' : 'flex'}; ${isLandscape ? 'grid-template-columns: 1.05fr 1fr; gap: 36px; align-items: center; flex: 1; margin: 18px 0;' : 'flex-direction: column; gap: 28px; flex: 1; justify-content: center;'} }
-  .badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: ${isLandscape ? '14px' : '18px'}; }
-  .badge { font-size: ${isLandscape ? '14px' : '18px'}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 14px; border-radius: 8px; background: ${template.surface}; border: 1px solid #334155; color: #CBD5E1; }
-  .badge.primary { background: ${template.accent}22; border-color: ${template.accent}; color: ${template.accent}; }
-  h1 { font-size: ${isLandscape ? '46px' : '62px'}; line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; color: #FFFFFF; }
-  .headline-sub { margin-top: ${isLandscape ? '14px' : '18px'}; font-size: ${isLandscape ? '21px' : '26px'}; line-height: 1.4; color: #CBD5E1; }
-  .shot-frame { background: ${template.surface}; border: 2px solid #2D3F5E; border-radius: 22px; padding: ${isLandscape ? '12px' : '16px'}; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45); }
-  .shot-frame img { width: 100%; height: ${isLandscape ? '320px' : height >= 1450 ? '560px' : '480px'}; object-fit: cover; object-position: center top; border-radius: 14px; display: block; background: #0B1120; }
-  .cta-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: ${template.accent}; color: ${template.accentText}; border-radius: 16px; padding: ${isLandscape ? '14px 24px' : '20px 28px'}; font-weight: 800; font-size: ${isLandscape ? '22px' : '27px'}; }
-</style>
-</head>
+  .ai-accent { position: absolute; right: 24px; bottom: 20px; width: 92px; height: 92px; opacity: 0.22; pointer-events: none; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; }
+  .brand-pill { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; letter-spacing: -0.02em; }
+  .logo-box { width: 38px; height: 38px; border-radius: 10px; background: ${pal.surface}; border: 2px solid ${pal.accent}; display: flex; align-items: center; justify-content: center; color: ${pal.accent}; font-size: 18px; }
+  .domain-tag { font-family: ui-monospace, Menlo, monospace; font-size: 17px; font-weight: 700; color: ${pal.accent}; background: ${pal.surface}; border: 1px solid ${pal.accent}55; padding: 7px 15px; border-radius: 999px; }
+  .split { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 34px; align-items: center; flex: 1; margin: 18px 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .badge { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 5px 11px; border-radius: 7px; background: ${pal.surface}; border: 1px solid #334155; color: #CBD5E1; }
+  .badge.primary { background: ${pal.accent}22; border-color: ${pal.accent}; color: ${pal.accent}; }
+  .game-kicker { font-size: 15px; font-weight: 700; color: ${pal.secondary}; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .headline { font-size: 38px; line-height: 1.2; font-weight: 800; letter-spacing: -0.025em; color: #FFFFFF; }
+  .supporting { margin-top: 12px; font-size: 18px; line-height: 1.4; color: #CBD5E1; }
+  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}44; border-radius: 22px; padding: 14px; height: 356px; box-shadow: 0 22px 46px rgba(0,0,0,0.45); overflow: hidden; }
+  .cta-bar { display: flex; align-items: center; justify-content: space-between; background: ${pal.accent}; color: ${pal.accentText}; border-radius: 14px; padding: 13px 24px; font-weight: 800; font-size: 20px; }
+</style></head>
 <body>
+  ${accentDecor}
   <div class="brand-row">
-    <div class="brand-pill">
-      <div class="logo-box">&#9654;</div>
-      <span>GamesToPlay</span>
-    </div>
+    <div class="brand-pill"><div class="logo-box">&#9654;</div><span>GamesToPlay</span></div>
     <div class="domain-tag">gamestoplay.online</div>
   </div>
-  <div class="main-grid">
-    <div class="copy-col">
-      <div class="badges">
-        ${badges.map((b, i) => `<span class="badge ${i === 0 ? 'primary' : ''}">${escapeHtml(b)}</span>`).join('')}
-      </div>
-      <h1>${escapeHtml(game.name)}</h1>
-      <p class="headline-sub">${escapeHtml(content.headline)}</p>
+  <div class="split">
+    <div>
+      <div class="badges">${badges.slice(0, 2).map((b, i) => `<span class="badge ${i === 0 ? 'primary' : ''}">${escapeHtml(b)}</span>`).join('')}</div>
+      <div class="game-kicker">${escapeHtml(game.name)}</div>
+      <h1 class="headline">${escapeHtml(brief.headline)}</h1>
+      <p class="supporting">${escapeHtml(brief.supportingText)}</p>
     </div>
-    <div class="shot-frame">
-      <img src="data:image/png;base64,${screenshotBase64}" alt="${escapeHtml(game.name)} gameplay preview" />
-    </div>
+    <div class="artwork-stage">${vectorSvg}</div>
   </div>
-  <div class="cta-bar">
-    <span>${escapeHtml(ctaText)}</span>
-    <span>&#8594;</span>
+  <div class="cta-bar"><span>${escapeHtml(ctaText)}</span><span>gamestoplay.online &#8594;</span></div>
+</body></html>`;
+  }
+
+  if (platform === 'pinterest') {
+    // 1000x1500 Tall Editorial Pin Poster
+    return `<!doctype html>
+<html>
+<head><meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: ${width}px; height: ${height}px; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 25%, ${pal.secondary}26 0%, transparent 52%),
+                radial-gradient(circle at 20% 85%, ${pal.accent}20 0%, transparent 45%),
+                ${pal.bg};
+    color: #F8FAFC;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 52px 52px; position: relative;
+  }
+  .ai-accent { position: absolute; right: 34px; top: 130px; width: 110px; height: 110px; opacity: 0.24; pointer-events: none; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; }
+  .brand-pill { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 28px; }
+  .logo-box { width: 48px; height: 48px; border-radius: 13px; background: ${pal.surface}; border: 2px solid ${pal.accent}; display: flex; align-items: center; justify-content: center; color: ${pal.accent}; font-size: 22px; }
+  .domain-tag { font-family: ui-monospace, Menlo, monospace; font-size: 20px; font-weight: 700; color: ${pal.accent}; background: ${pal.surface}; border: 1px solid ${pal.accent}55; padding: 9px 18px; border-radius: 999px; }
+  .center-stack { display: flex; flex-direction: column; gap: 22px; flex: 1; justify-content: center; margin: 20px 0; }
+  .center-stack > * { flex-shrink: 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 10px; }
+  .badge { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 7px 15px; border-radius: 9px; background: ${pal.surface}; border: 1px solid #334155; color: #CBD5E1; }
+  .badge.primary { background: ${pal.accent}22; border-color: ${pal.accent}; color: ${pal.accent}; }
+  .game-kicker { font-size: 21px; font-weight: 800; color: ${pal.secondary}; text-transform: uppercase; letter-spacing: 0.08em; }
+  .headline { font-size: 52px; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; color: #FFFFFF; }
+  .supporting { font-size: 24px; line-height: 1.42; color: #CBD5E1; }
+  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}48; border-radius: 26px; padding: 18px; height: 520px; box-shadow: 0 28px 56px rgba(0,0,0,0.48); overflow: hidden; }
+  .cta-bar { display: flex; align-items: center; justify-content: space-between; background: ${pal.accent}; color: ${pal.accentText}; border-radius: 18px; padding: 22px 30px; font-weight: 800; font-size: 27px; }
+</style></head>
+<body>
+  ${accentDecor}
+  <div class="brand-row">
+    <div class="brand-pill"><div class="logo-box">&#9654;</div><span>GamesToPlay</span></div>
+    <div class="domain-tag">gamestoplay.online</div>
   </div>
-</body>
-</html>`;
+  <div class="center-stack">
+    <div class="badges">${badges.map((b, i) => `<span class="badge ${i === 0 ? 'primary' : ''}">${escapeHtml(b)}</span>`).join('')}</div>
+    <div class="game-kicker">${escapeHtml(game.name)}</div>
+    <h1 class="headline">${escapeHtml(brief.headline)}</h1>
+    <div class="artwork-stage">${vectorSvg}</div>
+    <p class="supporting">${escapeHtml(brief.supportingText)}</p>
+  </div>
+  <div class="cta-bar"><span>${escapeHtml(ctaText)}</span><span>&#8594;</span></div>
+</body></html>`;
+  }
+
+  // Instagram 1080x1350 Portrait Hero Composition
+  return `<!doctype html>
+<html>
+<head><meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: ${width}px; height: ${height}px; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 85% 15%, ${pal.secondary}28 0%, transparent 45%),
+                radial-gradient(circle at 15% 85%, ${pal.accent}24 0%, transparent 45%),
+                ${pal.bg};
+    color: #F8FAFC;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 50px 52px; position: relative;
+  }
+  .ai-accent { position: absolute; right: 38px; top: 125px; width: 108px; height: 108px; opacity: 0.24; pointer-events: none; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; }
+  .brand-pill { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 28px; }
+  .logo-box { width: 46px; height: 46px; border-radius: 12px; background: ${pal.surface}; border: 2px solid ${pal.accent}; display: flex; align-items: center; justify-content: center; color: ${pal.accent}; font-size: 22px; }
+  .domain-tag { font-family: ui-monospace, Menlo, monospace; font-size: 20px; font-weight: 700; color: ${pal.accent}; background: ${pal.surface}; border: 1px solid ${pal.accent}55; padding: 8px 18px; border-radius: 999px; }
+  .center-stack { display: flex; flex-direction: column; gap: 18px; flex: 1; justify-content: center; margin: 16px 0; }
+  .center-stack > * { flex-shrink: 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 10px; }
+  .badge { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 7px 14px; border-radius: 9px; background: ${pal.surface}; border: 1px solid #334155; color: #CBD5E1; }
+  .badge.primary { background: ${pal.accent}22; border-color: ${pal.accent}; color: ${pal.accent}; }
+  .game-kicker { font-size: 20px; font-weight: 800; color: ${pal.secondary}; text-transform: uppercase; letter-spacing: 0.08em; }
+  .headline { font-size: 50px; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; color: #FFFFFF; }
+  .supporting { font-size: 23px; line-height: 1.4; color: #CBD5E1; }
+  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}48; border-radius: 26px; padding: 16px; height: 470px; box-shadow: 0 26px 52px rgba(0,0,0,0.48); overflow: hidden; }
+  .cta-bar { display: flex; align-items: center; justify-content: space-between; background: ${pal.accent}; color: ${pal.accentText}; border-radius: 18px; padding: 20px 28px; font-weight: 800; font-size: 26px; }
+</style></head>
+<body>
+  ${accentDecor}
+  <div class="brand-row">
+    <div class="brand-pill"><div class="logo-box">&#9654;</div><span>GamesToPlay</span></div>
+    <div class="domain-tag">gamestoplay.online</div>
+  </div>
+  <div class="center-stack">
+    <div class="badges">${badges.map((b, i) => `<span class="badge ${i === 0 ? 'primary' : ''}">${escapeHtml(b)}</span>`).join('')}</div>
+    <div class="game-kicker">${escapeHtml(game.name)}</div>
+    <h1 class="headline">${escapeHtml(brief.headline)}</h1>
+    <div class="artwork-stage">${vectorSvg}</div>
+    <p class="supporting">${escapeHtml(brief.supportingText)}</p>
+  </div>
+  <div class="cta-bar"><span>${escapeHtml(ctaText)}</span><span>&#8594;</span></div>
+</body></html>`;
 }
 
 /**
- * Generates promotional PNG creatives for the requested platform tasks using verified
- * genuine gameplay screenshots. Skips any game whose page or game stage fails validation.
+ * Generates V2 AI-directed vector promotional creatives and validates every output
+ * through automated QA (dimensions, clipping, contrast, branding, UTM URLs).
  */
 export async function generateCreatives({
   tasks,
   outputDir,
-  captureBaseUrl = 'https://gamestoplay.online',
   historyEntries = [],
 }) {
   fs.mkdirSync(outputDir, { recursive: true });
   const renderer = new HeadlessRenderer();
   await renderer.start();
 
-  const screenshotCache = new Map();
-  const failedCache = new Map();
+  const svgCache = new Map();
   const creatives = [];
   const skippedCaptures = [];
 
   try {
     for (let i = 0; i < tasks.length; i++) {
-      const { game, platform, content } = tasks[i];
-      const targetUrl = `${captureBaseUrl.replace(/\/+$/, '')}${game.routePath}`;
+      const { game, platform, content, brief } = tasks[i];
 
-      if (failedCache.has(game.id)) {
-        skippedCaptures.push({ platform, gameId: game.id, reason: failedCache.get(game.id) });
-        continue;
-      }
-
-      let shotBuf = screenshotCache.get(game.id);
-      if (!shotBuf) {
-        try {
-          shotBuf = await renderer.captureGenuineGameplayScreenshot(targetUrl);
-          screenshotCache.set(game.id, shotBuf);
-        } catch (err) {
-          const reason = err instanceof Error ? err.message : String(err);
-          failedCache.set(game.id, reason);
-          skippedCaptures.push({ platform, gameId: game.id, reason });
-          continue;
-        }
+      let vectorSvg = svgCache.get(game.id);
+      if (!vectorSvg) {
+        vectorSvg = await renderGameVectorArtwork(game.id, game.name);
+        svgCache.set(game.id, vectorSvg);
       }
 
       const template = selectRotatedTemplate({ platform, historyEntries, stepIndex: i });
-      const html = buildCreativeHtml({
+      const activeBrief = brief || {
+        marketingConcept: 'game_discovery',
+        headline: content.headline,
+        supportingText: game.shortDescription,
+        colorPalette: template,
+        accentSvg: null,
+        cta: content.cta,
+      };
+
+      const html = buildNativePlatformHtml({ game, platform, brief: activeBrief, vectorSvg });
+      const dims = PLATFORM_DIMENSIONS[platform];
+      const { pngBuffer, domMetrics } = await renderer.renderAndValidateHtml(html, dims.width, dims.height, game.name);
+
+      const creativeId = `${content.campaignId}_${activeBrief.marketingConcept}_${template.id}`;
+      const qa = validateCreativeQa({
+        pngBuffer,
+        expectedDimensions: dims,
+        domMetrics,
         game,
         platform,
-        content,
-        screenshotBase64: shotBuf.toString('base64'),
-        template,
+        brief: activeBrief,
+        captionText: content.text,
+        destinationUrl: content.destinationUrl,
+        creativeId,
+        historyEntries,
       });
-      const { width, height } = PLATFORM_DIMENSIONS[platform];
-      const pngBuffer = await renderer.renderHtmlToPng(html, width, height);
 
-      const creativeId = `${content.campaignId}_${template.id}`;
+      if (!qa.passed) {
+        skippedCaptures.push({
+          platform,
+          gameId: game.id,
+          creativeId,
+          reason: `QA_REJECTED: ${qa.failures.join(', ')}`,
+        });
+        continue;
+      }
+
       const filename = `${creativeId}.png`;
       const filePath = path.join(outputDir, filename);
       fs.writeFileSync(filePath, pngBuffer);
@@ -391,11 +464,15 @@ export async function generateCreatives({
         gameId: game.id,
         creativeId,
         templateId: template.id,
+        concept: activeBrief.marketingConcept,
+        aiSource: activeBrief.source || 'local_fallback',
+        modelUsed: activeBrief.modelUsed || 'deterministic_local_v2',
         filename,
         filePath,
-        width,
-        height,
+        width: dims.width,
+        height: dims.height,
         bytes: pngBuffer.length,
+        qa,
         buffer: pngBuffer,
       });
     }
