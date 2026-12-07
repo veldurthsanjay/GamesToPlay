@@ -103,7 +103,7 @@ export const DailyChallengesPage: React.FC = () => {
   useSeoMeta({
     title: "Today's Daily Games & Challenges - New Puzzles Every Day | GamesToPlay",
     description:
-      'Play fresh daily games every day including Daily Sudoku, Daily Word Puzzle, Word Guessing, Word Scramble, Typing Speed, Mental Math, Pattern Recognition, and Logic Puzzles.',
+      'Play fresh daily games every day including Daily Sudoku, Word Guessing, Word Scramble, Typing Speed, Mental Math, Pattern Recognition, and Logic Puzzles.',
     canonicalPath: '/daily-games',
     jsonLd,
   });

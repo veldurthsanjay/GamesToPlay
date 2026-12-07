@@ -543,7 +543,7 @@ const GENRE_CATEGORY_PAGES: CategoryDefinition[] = [
     h1: 'Free Online Arcade Games High-Score Action Classics',
     seoTitle: 'Arcade Games Online - Brick Breaker, Fruit Slice & More | GamesToPlay',
     metaDescription:
-      'Chase high scores across 14 fast HTML5 Canvas browser arcade games including Brick Breaker, Fruit Slice, Bubble Shooter, Space Shooter, Snake, and Flappy Glider.',
+      'Chase high scores across 14 fast HTML5 Canvas arcade games including Brick Breaker, Fruit Slice, Bubble Shooter, Space Shooter, Snake, and Flappy Glider.',
     intro:
       'Fast, score-driven browser arcade games built around clean reflexes, escalating wave speed, and instant one-more-run restarts.',
     supportingContent:

@@ -1048,7 +1048,7 @@ const CORE_GAME_REGISTRY: GameDefinition[] = [
       secondaryKeywords: ['word scramble game online', 'unscramble words game', 'word jumble game', 'daily word scramble'],
       searchIntent: 'transactional-play',
       title: 'Word Scramble Game Online - Free Word Jumble | GamesToPlay',
-      metaDescription: 'Play Word Scramble game online free with zero sign-up. Unscramble jumbled letters by tapping tiles or typing, with hints, Timed Sprint, Zen, and Daily Challenge modes.',
+      metaDescription: 'Play Word Scramble online free with no sign-up. Unscramble jumbled letters by tapping tiles or typing, with hints, Timed Sprint, Zen, and Daily modes.',
       h1: 'Word Scramble Game Online',
       canonicalUrl: `${SITE_URL}/word-scramble-game`,
       intro: 'Unravel jumbled letter tiles into real English words across timed sprints, relaxed practice, or a 5-word daily challenge.',

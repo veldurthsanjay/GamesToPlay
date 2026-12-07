@@ -38,7 +38,7 @@ export const RandomGamePage: React.FC = () => {
   useSeoMeta({
     title: 'Random Game Picker - Play a Surprise Free Browser Game | GamesToPlay',
     description:
-      'Can not decide what to play? Filter by mood, available time, or play style and launch a random free online game instantly from our playable browser games.',
+      'Can not decide what to play? Filter by mood or time and launch a random free browser game instantly across puzzle, arcade, racing, sports, and word genres.',
     canonicalPath: '/random-game',
     jsonLd,
   });

@@ -234,7 +234,7 @@ export const HomePage: React.FC = () => {
   useSeoMeta({
     title: 'Games to Play Online - Free Browser Games | GamesToPlay',
     description:
-      'Play free online browser games instantly with no login or downloads. Typing tests, brain puzzles, Sudoku, racing, cricket, sports, card, board, word, and 2-player games.',
+      'Play 110+ free online browser games instantly with no login or downloads. Enjoy typing tests, Sudoku, word puzzles, arcade, racing, and 2-player games.',
     canonicalPath: '/',
     jsonLd,
   });

@@ -2907,7 +2907,7 @@ const RAW_SPECS: CompactGameSpec[] = [
     secondaryKeywords: ['vertical jump game browser', 'doodle jump style free', 'endless platformer'],
     h1: 'Neon Jump Platform Vertical Endless Jumper',
     seoTitle: 'Neon Jump Platform Online - Free Vertical Platformer | GamesToPlay',
-    metaDescription: 'Bounce endlessly higher across moving platforms, spring pads, and wrap-around edges in free HTML5 Neon Jump Platform.',
+    metaDescription: 'Bounce endlessly higher across moving platforms, spring pads, and wrap-around edges in free HTML5 Neon Jump Platform. Play instantly in your browser.',
     intro: 'Smooth vertical arcade platformingsteer left and right through wrap-around side walls, hit lime spring pads, and climb into orbit.',
     howToPlay: [
       'Steer left and right with Arrow keys, A/D, or touch buttonsyour jumper bounces automatically on contact.',

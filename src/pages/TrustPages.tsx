@@ -160,7 +160,8 @@ export const ContactPage: React.FC = () => {
 
   useSeoMeta({
     title: 'Contact GamesToPlay - Bug Reports & Feedback',
-    description: 'Get in touch with GamesToPlay to report a game bug, accessibility issue, or suggest a new browser game.',
+    description:
+      'Contact GamesToPlay to report a game bug, flag an accessibility barrier, share feedback, or suggest a new free HTML5 browser game for the catalog.',
     canonicalPath: '/contact',
     jsonLd: contactJsonLd,
   });
@@ -279,7 +280,8 @@ export const PrivacyPage: React.FC = () => {
 export const TermsPage: React.FC = () => {
   useSeoMeta({
     title: 'Terms of Use | GamesToPlay',
-    description: 'Terms of use for playing free browser games on GamesToPlay.',
+    description:
+      'Read the GamesToPlay Terms of Use covering free browser gameplay, local device storage, intellectual property, and acceptable use on gamestoplay.online.',
     canonicalPath: '/terms',
   });
 
@@ -328,7 +330,8 @@ export const TermsPage: React.FC = () => {
 export const AccessibilityPage: React.FC = () => {
   useSeoMeta({
     title: 'Accessibility Statement | GamesToPlay',
-    description: 'GamesToPlay commitment to keyboard navigation, WCAG color contrast, reduced motion, and non-color gameplay cues.',
+    description:
+      'Read the GamesToPlay Accessibility Statement covering keyboard navigation, WCAG color contrast, reduced-motion support, and non-color gameplay cues.',
     canonicalPath: '/accessibility',
   });
 

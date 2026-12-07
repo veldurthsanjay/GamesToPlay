@@ -186,7 +186,7 @@ let count = 0;
   const html = buildPageHtml(template, {
     title: 'Games to Play Online - 110+ Free Browser Games | GamesToPlay',
     description:
-      'Play 110+ free online browser games instantly with no login or downloads. Typing tests, brain puzzles, Sudoku, racing, cricket, sports, card, board, word, and 2-player games.',
+      'Play 110+ free online browser games instantly with no login or downloads. Enjoy typing tests, Sudoku, word puzzles, arcade, racing, and 2-player games.',
     canonicalPath: '/',
     jsonLd: [
       {
@@ -240,7 +240,7 @@ let count = 0;
   const html = buildPageHtml(template, {
     title: "Today's Daily Games & Challenges - New Puzzles Every Day | GamesToPlay",
     description:
-      'Play fresh daily games every day including Daily Sudoku, Daily Word Puzzle, Word Guessing, Word Scramble, Typing Speed, Mental Math, Pattern Recognition, and Logic Puzzles.',
+      'Play fresh daily games every day including Daily Sudoku, Word Guessing, Word Scramble, Typing Speed, Mental Math, Pattern Recognition, and Logic Puzzles.',
     canonicalPath: '/daily-games',
     jsonLd: [
       {
@@ -281,7 +281,7 @@ let count = 0;
   const html = buildPageHtml(template, {
     title: 'Random Game Picker - Play a Surprise Free Browser Game | GamesToPlay',
     description:
-      'Can not decide what to play? Launch a random free online game instantly from over 110 playable browser games across puzzle, arcade, racing, sports, and word genres.',
+      'Can not decide what to play? Filter by mood or time and launch a random free browser game instantly across puzzle, arcade, racing, sports, and word genres.',
     canonicalPath: '/random-game',
     jsonLd: [
       {
@@ -556,7 +556,7 @@ const infoPages = [
     path: '/contact',
     title: 'Contact GamesToPlay - Bug Reports & Feedback',
     description:
-      'Get in touch with GamesToPlay to report a game bug, accessibility issue, or suggest a new browser game.',
+      'Contact GamesToPlay to report a game bug, flag an accessibility barrier, share feedback, or suggest a new free HTML5 browser game for the catalog.',
     jsonLd: {
       '@type': 'ContactPage',
       name: 'Contact GamesToPlay',
@@ -579,14 +579,15 @@ const infoPages = [
   {
     path: '/terms',
     title: 'Terms of Use | GamesToPlay',
-    description: 'Terms of use for playing free browser games on GamesToPlay.',
+    description:
+      'Read the GamesToPlay Terms of Use covering free browser gameplay, local device storage, intellectual property, and acceptable use on gamestoplay.online.',
     bodyHtml: `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif"><h1>Terms of Use</h1><p>Terms of use for playing free browser games on GamesToPlay.</p><p><a href="/">Back to GamesToPlay</a></p></main>`,
   },
   {
     path: '/accessibility',
     title: 'Accessibility Statement | GamesToPlay',
     description:
-      'GamesToPlay commitment to keyboard navigation, WCAG color contrast, reduced motion, and non-color gameplay cues.',
+      'Read the GamesToPlay Accessibility Statement covering keyboard navigation, WCAG color contrast, reduced-motion support, and non-color gameplay cues.',
     bodyHtml: `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif"><h1>Accessibility Statement</h1><p>GamesToPlay aims to meet WCAG 2.1 AA accessibility standards with keyboard and touch parity, non-color visual cues, dark/light contrast, and reduced-motion support.</p><p><a href="/">Back to GamesToPlay</a></p></main>`,
   },
 ];
