@@ -100,22 +100,24 @@ jobs:
           fi
 
       - name: Run Organic Marketing Engine
-        if: ${{ github.event.inputs.report_only != 'true' && github.event.schedule != '0 15 * * 0' }}
+        if: ${{ inputs.report_only != 'true' && github.event.schedule != '0 15 * * 0' }}
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           OFFLINE_PREVIEW_MODE: 'false'
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || (vars.MARKETING_RECURRING_ENABLED == 'true' && 'false' || 'true') }}
-          MARKETING_RECURRING_ENABLED: ${{ vars.MARKETING_RECURRING_ENABLED || 'false' }}
-          CONTROLLED_TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.controlled_test || 'false' }}
-          CONTROLLED_TEST_APPROVED: ${{ vars.MARKETING_CONTROLLED_TEST_APPROVED || 'false' }}
-          ALLOW_PINTEREST_BOARD_CREATION: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.allow_board_creation || (vars.ALLOW_PINTEREST_BOARD_CREATION || 'false') }}
-          TARGET_PLATFORMS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.platforms || 'instagram,facebook,pinterest' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_CONTROLLED_TEST: ${{ inputs.controlled_test }}
+          INPUT_ALLOW_BOARD_CREATION: ${{ inputs.allow_board_creation }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+          MARKETING_RECURRING_ENABLED: ${{ vars.MARKETING_RECURRING_ENABLED }}
+          MARKETING_CONTROLLED_TEST_APPROVED: ${{ vars.MARKETING_CONTROLLED_TEST_APPROVED }}
+          ALLOW_PINTEREST_BOARD_CREATION: ${{ vars.ALLOW_PINTEREST_BOARD_CREATION }}
           MARKETING_STATE_DIR: .marketing-state
           MARKETING_OUTPUT_DIR: artifacts/marketing
         run: node scripts/marketing/run-marketing.mjs
 
       - name: Generate Weekly Marketing Report
-        if: ${{ github.event.inputs.report_only == 'true' || github.event.schedule == '0 15 * * 0' }}
+        if: ${{ inputs.report_only == 'true' || github.event.schedule == '0 15 * * 0' }}
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           MARKETING_STATE_DIR: .marketing-state

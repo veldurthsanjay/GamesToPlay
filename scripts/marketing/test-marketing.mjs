@@ -14,7 +14,7 @@ import {
   setSavedPinterestBoard,
 } from './state.mjs';
 import { selectRotatedTemplate, TEMPLATE_STYLES } from './creative-generator.mjs';
-import { resolveExecutionMode } from './run-marketing.mjs';
+import { ExecutionBlockedError, resolveExecutionMode } from './run-marketing.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -192,25 +192,78 @@ await test('selectRotatedTemplate rotates across campaigns per platform', async 
   assert.equal(next.id, TEMPLATE_STYLES[1].id);
 });
 
-await test('resolveExecutionMode separates controlled test from recurring automation', async () => {
-  assert.throws(
-    () => resolveExecutionMode({ dryRun: false, offlinePreview: false, controlledTestMode: true, controlledTestApproved: false }),
-    /CONTROLLED_TEST_APPROVED/
-  );
-  const ct = resolveExecutionMode({
+await test('resolveExecutionMode handles all 5 execution-mode combinations strictly', async () => {
+  // 1. dry_run=true, controlled_test=true, approved=true, recurring_enabled=false -> Dry run
+  const c1 = resolveExecutionMode({
+    eventName: 'workflow_dispatch',
+    dryRun: true,
+    offlinePreview: false,
+    controlledTestMode: true,
+    controlledTestApproved: true,
+    recurringEnabled: false,
+  });
+  assert.equal(c1.mode, 'DRY_RUN');
+  assert.equal(c1.canPublishLive, false);
+
+  // 2. dry_run=false, controlled_test=true, approved=true, recurring_enabled=false -> Controlled live publishing
+  const c2 = resolveExecutionMode({
+    eventName: 'workflow_dispatch',
     dryRun: false,
     offlinePreview: false,
     controlledTestMode: true,
     controlledTestApproved: true,
     recurringEnabled: false,
   });
-  assert.equal(ct.mode, 'LIVE_CONTROLLED_TEST');
-  assert.equal(ct.canPublishLive, true);
+  assert.equal(c2.mode, 'LIVE_CONTROLLED_TEST');
+  assert.equal(c2.canPublishLive, true);
 
-  const schedDefault = resolveExecutionMode({
+  // 3. dry_run=false, controlled_test=true, approved=false, recurring_enabled=false -> Block publishing
+  assert.throws(
+    () =>
+      resolveExecutionMode({
+        eventName: 'workflow_dispatch',
+        dryRun: false,
+        offlinePreview: false,
+        controlledTestMode: true,
+        controlledTestApproved: false,
+        recurringEnabled: false,
+      }),
+    (e) => e instanceof ExecutionBlockedError && e.context?.mode === 'BLOCKED_UNAPPROVED_CONTROLLED_TEST'
+  );
+
+  // 4. dry_run=false, controlled_test=false, approved=false, recurring_enabled=false -> Block publishing
+  assert.throws(
+    () =>
+      resolveExecutionMode({
+        eventName: 'workflow_dispatch',
+        dryRun: false,
+        offlinePreview: false,
+        controlledTestMode: false,
+        controlledTestApproved: false,
+        recurringEnabled: false,
+      }),
+    (e) => e instanceof ExecutionBlockedError && e.context?.mode === 'BLOCKED_RECURRING_DISABLED'
+  );
+
+  // 5. dry_run=false, controlled_test=false, approved=false, recurring_enabled=true -> Recurring publishing
+  const c5 = resolveExecutionMode({
+    eventName: 'workflow_dispatch',
     dryRun: false,
     offlinePreview: false,
     controlledTestMode: false,
+    controlledTestApproved: false,
+    recurringEnabled: true,
+  });
+  assert.equal(c5.mode, 'LIVE_AUTOMATION');
+  assert.equal(c5.canPublishLive, true);
+
+  // 6. Schedule event when recurringEnabled=false stays safe dry-run
+  const schedDefault = resolveExecutionMode({
+    eventName: 'schedule',
+    dryRun: true,
+    offlinePreview: false,
+    controlledTestMode: false,
+    controlledTestApproved: false,
     recurringEnabled: false,
   });
   assert.equal(schedDefault.mode, 'DRY_RUN_RECURRING_DISABLED');

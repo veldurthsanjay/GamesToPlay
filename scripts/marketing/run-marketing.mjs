@@ -15,17 +15,47 @@ import {
   setSavedPinterestBoard,
 } from './state.mjs';
 
-const TARGET_PLATFORMS = (process.env.TARGET_PLATFORMS || 'instagram,facebook,pinterest')
+function parseBool(val, defaultVal = false) {
+  if (val === undefined || val === null || String(val).trim() === '') return defaultVal;
+  const s = String(val).trim().toLowerCase();
+  if (s === 'true' || s === '1' || s === 'yes') return true;
+  if (s === 'false' || s === '0' || s === 'no') return false;
+  return defaultVal;
+}
+
+const EVENT_NAME = (process.env.GITHUB_EVENT_NAME || '').trim();
+const RAW_PLATFORMS = process.env.INPUT_PLATFORMS || process.env.TARGET_PLATFORMS || 'instagram,facebook,pinterest';
+const TARGET_PLATFORMS = RAW_PLATFORMS
   .split(',')
   .map((s) => s.trim().toLowerCase())
   .filter((s) => s === 'instagram' || s === 'facebook' || s === 'pinterest');
 
-const DRY_RUN = (process.env.DRY_RUN ?? 'true').toLowerCase() !== 'false';
-const OFFLINE_PREVIEW_MODE = (process.env.OFFLINE_PREVIEW_MODE ?? 'false').toLowerCase() === 'true';
-const RECURRING_ENABLED = (process.env.MARKETING_RECURRING_ENABLED ?? 'false').toLowerCase() === 'true';
-const CONTROLLED_TEST_MODE = (process.env.CONTROLLED_TEST_MODE ?? 'false').toLowerCase() === 'true';
-const CONTROLLED_TEST_APPROVED = (process.env.CONTROLLED_TEST_APPROVED ?? 'false').toLowerCase() === 'true';
-const ALLOW_PINTEREST_BOARD_CREATION = (process.env.ALLOW_PINTEREST_BOARD_CREATION ?? 'false').toLowerCase() === 'true';
+const OFFLINE_PREVIEW_MODE = parseBool(process.env.OFFLINE_PREVIEW_MODE, false);
+const RECURRING_ENABLED = parseBool(process.env.MARKETING_RECURRING_ENABLED, false);
+const CONTROLLED_TEST_APPROVED = parseBool(
+  process.env.MARKETING_CONTROLLED_TEST_APPROVED ?? process.env.CONTROLLED_TEST_APPROVED,
+  false
+);
+const CONTROLLED_TEST_MODE = parseBool(
+  EVENT_NAME === 'workflow_dispatch'
+    ? process.env.INPUT_CONTROLLED_TEST
+    : (process.env.INPUT_CONTROLLED_TEST || process.env.CONTROLLED_TEST_MODE),
+  false
+);
+const DRY_RUN = parseBool(
+  EVENT_NAME === 'workflow_dispatch'
+    ? process.env.INPUT_DRY_RUN
+    : EVENT_NAME === 'schedule'
+      ? !RECURRING_ENABLED
+      : (process.env.INPUT_DRY_RUN ?? process.env.DRY_RUN),
+  true
+);
+const ALLOW_PINTEREST_BOARD_CREATION = parseBool(
+  EVENT_NAME === 'workflow_dispatch'
+    ? (process.env.INPUT_ALLOW_BOARD_CREATION || process.env.ALLOW_PINTEREST_BOARD_CREATION)
+    : process.env.ALLOW_PINTEREST_BOARD_CREATION,
+  false
+);
 const CAPTURE_BASE_URL = process.env.MARKETING_CAPTURE_BASE_URL || 'https://gamestoplay.online';
 const STATE_DIR = path.resolve(process.env.MARKETING_STATE_DIR || '.marketing-state');
 const OUTPUT_DIR = path.resolve(process.env.MARKETING_OUTPUT_DIR || 'artifacts/marketing');
@@ -44,35 +74,98 @@ function appendStepSummary(markdown) {
   }
 }
 
+export class ExecutionBlockedError extends Error {
+  constructor(message, context) {
+    super(message);
+    this.name = 'ExecutionBlockedError';
+    this.context = context;
+  }
+}
+
 export function resolveExecutionMode({
+  eventName = EVENT_NAME,
   dryRun = DRY_RUN,
   offlinePreview = OFFLINE_PREVIEW_MODE,
   recurringEnabled = RECURRING_ENABLED,
   controlledTestMode = CONTROLLED_TEST_MODE,
   controlledTestApproved = CONTROLLED_TEST_APPROVED,
 } = {}) {
+  const requestedInputs = {
+    eventName: eventName || 'manual',
+    dryRun: Boolean(dryRun),
+    controlledTest: Boolean(controlledTestMode),
+    approved: Boolean(controlledTestApproved),
+    recurringEnabled: Boolean(recurringEnabled),
+    offlinePreview: Boolean(offlinePreview),
+  };
+
   if (offlinePreview) {
-    return { mode: 'OFFLINE_LOCAL_PREVIEW', canPublishLive: false, requireBufferValidation: false };
+    return {
+      mode: 'OFFLINE_LOCAL_PREVIEW',
+      canPublishLive: false,
+      requireBufferValidation: false,
+      requestedInputs,
+      blockReason: null,
+    };
   }
+
   if (dryRun) {
-    return { mode: 'DRY_RUN', canPublishLive: false, requireBufferValidation: true };
+    const modeName = eventName === 'schedule' && !recurringEnabled ? 'DRY_RUN_RECURRING_DISABLED' : 'DRY_RUN';
+    return {
+      mode: modeName,
+      canPublishLive: false,
+      requireBufferValidation: true,
+      requestedInputs,
+      blockReason: null,
+    };
   }
+
   if (controlledTestMode) {
     if (!controlledTestApproved) {
-      throw new Error('Controlled live test requires CONTROLLED_TEST_APPROVED=true (separate from recurring automation).');
+      const reason =
+        'Blocked controlled live publishing: MARKETING_CONTROLLED_TEST_APPROVED is not "true". Set repository variable MARKETING_CONTROLLED_TEST_APPROVED=true to approve controlled test publishing.';
+      throw new ExecutionBlockedError(reason, { mode: 'BLOCKED_UNAPPROVED_CONTROLLED_TEST', requestedInputs, blockReason: reason });
     }
-    return { mode: 'LIVE_CONTROLLED_TEST', canPublishLive: true, requireBufferValidation: true };
+    return {
+      mode: 'LIVE_CONTROLLED_TEST',
+      canPublishLive: true,
+      requireBufferValidation: true,
+      requestedInputs,
+      blockReason: null,
+    };
   }
+
   if (!recurringEnabled) {
-    return { mode: 'DRY_RUN_RECURRING_DISABLED', canPublishLive: false, requireBufferValidation: true };
+    const reason =
+      'Blocked live recurring publishing: MARKETING_RECURRING_ENABLED is not "true". Set repository variable MARKETING_RECURRING_ENABLED=true to enable recurring publishing, or enable controlled_test=true with MARKETING_CONTROLLED_TEST_APPROVED=true.';
+    throw new ExecutionBlockedError(reason, { mode: 'BLOCKED_RECURRING_DISABLED', requestedInputs, blockReason: reason });
   }
-  return { mode: 'LIVE_AUTOMATION', canPublishLive: true, requireBufferValidation: true };
+
+  return {
+    mode: 'LIVE_AUTOMATION',
+    canPublishLive: true,
+    requireBufferValidation: true,
+    requestedInputs,
+    blockReason: null,
+  };
 }
 
 async function main() {
   const now = new Date();
   const contentType = pickContentTypeForDate(now);
-  const { mode, canPublishLive, requireBufferValidation } = resolveExecutionMode();
+  const { mode, canPublishLive, requireBufferValidation, requestedInputs } = resolveExecutionMode();
+
+  console.log(
+    'Execution context:',
+    JSON.stringify({
+      requestedInputs,
+      resolvedMode: mode,
+      canPublishLive,
+      requireBufferValidation,
+      allowPinterestBoardCreation: ALLOW_PINTEREST_BOARD_CREATION,
+      targetPlatforms: TARGET_PLATFORMS,
+    })
+  );
 
   // 1. Discover and validate playable games
   const discovery = await discoverPlayableGames();
@@ -406,10 +499,12 @@ async function main() {
   const report = {
     timestamp: now.toISOString(),
     mode,
+    requestedInputs,
     dryRun: DRY_RUN,
     offlinePreview: OFFLINE_PREVIEW_MODE,
     recurringEnabled: RECURRING_ENABLED,
     controlledTestMode: CONTROLLED_TEST_MODE,
+    controlledTestApproved: CONTROLLED_TEST_APPROVED,
     contentType,
     verifiedGamesCount: discovery.verifiedCount,
     skippedInvalidGames: discovery.skipped,
@@ -489,7 +584,13 @@ const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isDirectRun) {
   main().catch((err) => {
-    console.error('Marketing automation failed:', err?.message || err);
+    if (err instanceof ExecutionBlockedError) {
+      console.error('Publishing blocked:', err.message);
+      console.error('Execution context:', JSON.stringify(err.context));
+      appendStepSummary(`## GamesToPlay Organic Marketing Run (BLOCKED)\n- **Reason:** ${err.message}\n- **Requested Inputs:** \`${JSON.stringify(err.context.requestedInputs)}\``);
+    } else {
+      console.error('Marketing automation failed:', err?.message || err);
+    }
     process.exit(1);
   });
 }
