@@ -1,1 +1,46 @@
-{"schemaVersion":1,"updatedAt":null,"entries":[]}
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07T11:57:51.980Z",
+  "pinterestBoard": {
+    "boardServiceId": "263742190617426967",
+    "boardId": "6b16934eab59367380120117",
+    "name": "gamestoplaysonline",
+    "channelId": "6b167f9b5ead0a865d425181",
+    "verifiedAt": "2026-12-07T11:57:29.966Z"
+  },
+  "entries": [
+    {
+      "gameId": "typing-speed-test",
+      "platform": "instagram",
+      "creativeId": "typing-test_instagram_20261207_neon-arcade",
+      "captionHash": "cb2747e34bcaa94c",
+      "utmContent": "typing-test_instagram_20261207",
+      "scheduledDate": "2026-12-07T11:57:29.486Z",
+      "bufferPostId": null,
+      "status": "failed",
+      "createdAt": "2026-12-07T11:57:51.913Z"
+    },
+    {
+      "gameId": "typing-race",
+      "platform": "facebook",
+      "creativeId": "typing-race_facebook_20261207_cyber-challenge",
+      "captionHash": "722ede9a7a195a25",
+      "utmContent": "typing-race_facebook_20261207",
+      "scheduledDate": "2026-12-07T11:57:29.486Z",
+      "bufferPostId": null,
+      "status": "failed",
+      "createdAt": "2026-12-07T11:57:51.953Z"
+    },
+    {
+      "gameId": "number-typing-test",
+      "platform": "pinterest",
+      "creativeId": "number-typing-test_pinterest_20261207_neon-arcade",
+      "captionHash": "e24c8ca4d1caccb6",
+      "utmContent": "number-typing-test_pinterest_20261207",
+      "scheduledDate": "2026-12-07T11:57:29.486Z",
+      "bufferPostId": null,
+      "status": "failed",
+      "createdAt": "2026-12-07T11:57:51.980Z"
+    }
+  ]
+}
