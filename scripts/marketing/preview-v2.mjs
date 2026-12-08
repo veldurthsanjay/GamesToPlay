@@ -46,14 +46,32 @@ async function main() {
       throw new Error(`Target preview game "${gameId}" not found in verified playable registry`);
     }
 
-    const brief = await createGameCreativeBrief({
-      game,
-      contentType,
-      date: now,
-      openRouterClient: openRouter,
-      requireAi: true,
-      conceptIndex: i,
-    });
+    let brief = null;
+    let aiError = null;
+    try {
+      brief = await createGameCreativeBrief({
+        game,
+        contentType,
+        date: now,
+        openRouterClient: openRouter,
+        requireAi: true,
+        conceptIndex: i,
+      });
+    } catch (err) {
+      aiError = err instanceof Error ? err.message : String(err);
+    }
+
+    if (!brief) {
+      briefs.push({
+        gameId,
+        gameName: game.name,
+        category: game.categoryLabel,
+        source: 'failed',
+        modelUsed: null,
+        error: aiError,
+      });
+      continue;
+    }
 
     briefs.push({
       gameId,
@@ -82,13 +100,42 @@ async function main() {
   }
 
   const creativesDir = path.join(OUTPUT_DIR, 'creatives');
-  const { creatives, skippedCaptures } = await generateCreatives({
-    tasks,
-    outputDir: creativesDir,
-    cloudflareAiClient: cloudflareAi,
-    openRouterClient: openRouter,
-    historyEntries: [],
-  });
+  const { creatives, skippedCaptures } = tasks.length > 0
+    ? await generateCreatives({
+        tasks,
+        outputDir: creativesDir,
+        cloudflareAiClient: cloudflareAi,
+        openRouterClient: openRouter,
+        historyEntries: [],
+      })
+    : { creatives: [], skippedCaptures: [] };
+
+  // Independent Cloudflare Workers AI diagnostic if OpenRouter failed all briefs
+  let independentCloudflareProbe = null;
+  if (tasks.length === 0) {
+    try {
+      const probe = await cloudflareAi.generateArtwork({
+        prompt: 'Vibrant neon arcade puzzle arena with glowing geometric blocks, dark midnight background, crisp 3D render, no text',
+        steps: 4,
+      });
+      const probePath = path.join(OUTPUT_DIR, 'raw-artwork', `diagnostic_probe.${probe.ext}`);
+      fs.mkdirSync(path.dirname(probePath), { recursive: true });
+      fs.writeFileSync(probePath, probe.buffer);
+      independentCloudflareProbe = {
+        ok: true,
+        model: probe.model,
+        status: probe.status,
+        durationMs: probe.durationMs,
+        neuronsEstimated: probe.neuronsEstimated,
+        bytes: probe.bytes,
+      };
+    } catch (cfErr) {
+      independentCloudflareProbe = {
+        ok: false,
+        error: cfErr instanceof Error ? cfErr.message : String(cfErr),
+      };
+    }
+  }
 
   const report = {
     timestamp: now.toISOString(),
@@ -109,9 +156,11 @@ async function main() {
       neuronsUsed: cloudflareAi.usage.neuronsUsed,
       dailyFreeAllowance: 10000,
       remainingSafeCapNeurons: cloudflareAi.getRemainingNeurons(),
+      requests: cloudflareAi.usage.requests,
+      independentProbe: independentCloudflareProbe,
     },
     briefs,
-    totalRequestedImages: tasks.length,
+    totalRequestedImages: TARGET_CONCEPTS.length * PLATFORMS.length,
     passedQaCount: creatives.length,
     rejectedQaCount: skippedCaptures.length,
     rejectedDetails: skippedCaptures,
@@ -159,7 +208,7 @@ async function main() {
   }
 
   console.log(JSON.stringify(report, null, 2));
-  if (creatives.length !== tasks.length) {
+  if (creatives.length === 0 || creatives.length !== TARGET_CONCEPTS.length * PLATFORMS.length) {
     process.exitCode = 1;
   }
 }

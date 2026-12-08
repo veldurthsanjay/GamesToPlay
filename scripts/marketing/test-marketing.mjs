@@ -527,6 +527,40 @@ await test('OpenRouterClient enforces daily budget and rejects non-zero cost', a
   );
 });
 
+await test('OpenRouterClient recovers JSON from reasoning when content is empty and skips response_format', async () => {
+  let sawResponseFormat = false;
+  const mockFetch = async (url, init) => {
+    if (url.endsWith('/models')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: 'openrouter/free', pricing: { prompt: '0', completion: '0' } },
+            { id: 'google/gemma-4-26b-a4b-it:free', pricing: { prompt: '0', completion: '0' } },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    const body = JSON.parse(init.body);
+    if ('response_format' in body) sawResponseFormat = true;
+    return new Response(
+      JSON.stringify({
+        id: 'req_123',
+        model: body.model,
+        usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30, cost: 0 },
+        choices: [{ message: { content: '', reasoning: '{"headline":"Fast Puzzle"}' } }],
+      }),
+      { status: 200 }
+    );
+  };
+  const client = new OpenRouterClient('or-test-key', { dailyBudget: 5, fetchImpl: mockFetch });
+  const res = await client.generateJsonCompletion({ systemPrompt: 's', userPrompt: 'u' });
+  assert.equal(sawResponseFormat, false);
+  assert.equal(res.modelUsed, 'google/gemma-4-26b-a4b-it:free');
+  assert.equal(res.data.headline, 'Fast Puzzle');
+  assert.equal(res.requestId, 'req_123');
+});
+
 await test('sanitizeSvg blocks scripts/external URLs and allows safe geometric SVG', async () => {
   assert.equal(sanitizeSvg('<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>').safe, false);
   assert.equal(sanitizeSvg('<svg viewBox="0 0 10 10"><rect onload="x()" /></svg>').safe, false);

@@ -397,6 +397,33 @@ async function main() {
         historyEntries: history.entries,
       })
     : { creatives: [], skippedCaptures: [] };
+
+  // Independent Cloudflare Workers AI diagnostic if OpenRouter failed before generating any tasks
+  let independentCloudflareProbe = null;
+  if (tasks.length === 0 && cloudflareAiClient && !OFFLINE_PREVIEW_MODE) {
+    try {
+      const probe = await cloudflareAiClient.generateArtwork({
+        prompt: 'Vibrant neon arcade puzzle arena with glowing geometric blocks, dark midnight background, crisp 3D render, no text',
+        steps: 4,
+      });
+      const probePath = path.join(OUTPUT_DIR, 'raw-artwork', `diagnostic_probe.${probe.ext}`);
+      fs.mkdirSync(path.dirname(probePath), { recursive: true });
+      fs.writeFileSync(probePath, probe.buffer);
+      independentCloudflareProbe = {
+        ok: true,
+        model: probe.model,
+        status: probe.status,
+        durationMs: probe.durationMs,
+        neuronsEstimated: probe.neuronsEstimated,
+        bytes: probe.bytes,
+      };
+    } catch (cfErr) {
+      independentCloudflareProbe = {
+        ok: false,
+        error: cfErr instanceof Error ? cfErr.message : String(cfErr),
+      };
+    }
+  }
   const creativeByPlatform = new Map(creatives.map((c) => [c.platform, c]));
 
   // 6. Dry-run preview OR live Buffer upload + scheduling (persisting after each post)
@@ -576,6 +603,26 @@ async function main() {
     skippedInvalidGames: discovery.skipped,
     skippedCaptures,
     pinterestStatus,
+    aiDiagnostics: {
+      openRouter: openRouterClient
+        ? {
+            requestCount: openRouterClient.usage.requestCount,
+            modelsUsed: openRouterClient.usage.modelsUsed,
+            reportedCostUsd: openRouterClient.usage.totalCost,
+            requests: openRouterClient.usage.requests,
+            failedRequests: openRouterClient.failedRequests,
+          }
+        : null,
+      cloudflareWorkersAi: cloudflareAiClient
+        ? {
+            model: cloudflareAiClient.usage.model,
+            imagesGenerated: cloudflareAiClient.usage.imagesGenerated,
+            neuronsUsed: cloudflareAiClient.usage.neuronsUsed,
+            requests: cloudflareAiClient.usage.requests,
+            independentProbe: independentCloudflareProbe,
+          }
+        : null,
+    },
     connectedChannels: Object.fromEntries(
       Object.entries(channelState).map(([p, s]) => [
         p,
@@ -638,6 +685,12 @@ async function main() {
   appendStepSummary(md);
 
   console.log(JSON.stringify(report, null, 2));
+  // Fail workflow if zero creatives were generated when platforms were targeted
+  // (unless every platform was intentionally skipped due to full queue / duplicate cooldown).
+  const allSkippedByPolicy = duplicatesSkipped.length >= TARGET_PLATFORMS.length || apiErrors.every((e) => /queue is full|already has \d+ queued posts/i.test(e));
+  if (!OFFLINE_PREVIEW_MODE && creatives.length === 0 && !allSkippedByPolicy) {
+    process.exitCode = 1;
+  }
   // Isolate Pinterest failures so Instagram & Facebook can continue independently;
   // only fail the exit code if non-Pinterest channels failed or zero posts succeeded when live.
   const nonPinterestFailed = failedPosts.some((f) => f.platform !== 'pinterest');

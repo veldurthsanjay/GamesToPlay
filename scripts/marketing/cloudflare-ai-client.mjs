@@ -77,8 +77,8 @@ export class CloudflareAiClient {
     const today = new Date().toISOString().slice(0, 10);
     this.usage =
       usageState && usageState.date === today
-        ? usageState
-        : { date: today, imagesGenerated: 0, neuronsUsed: 0, model: CF_MODEL };
+        ? { requests: [], ...usageState }
+        : { date: today, imagesGenerated: 0, neuronsUsed: 0, model: CF_MODEL, requests: [] };
   }
 
   #apiToken;
@@ -109,6 +109,7 @@ export class CloudflareAiClient {
 
     let lastErr = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
+      const startedAt = Date.now();
       try {
         const res = await this.#fetch(endpoint, {
           method: 'POST',
@@ -161,6 +162,14 @@ export class CloudflareAiClient {
 
         this.usage.imagesGenerated += 1;
         this.usage.neuronsUsed = Number((this.usage.neuronsUsed + estimatedNeurons).toFixed(2));
+        const durationMs = Date.now() - startedAt;
+        this.usage.requests.push({
+          model: CF_MODEL,
+          status: res.status,
+          durationMs,
+          neuronsEstimated: estimatedNeurons,
+          bytes: imgBuf.length,
+        });
 
         return {
           buffer: imgBuf,
@@ -168,6 +177,8 @@ export class CloudflareAiClient {
           ext: fmt.ext,
           bytes: imgBuf.length,
           model: CF_MODEL,
+          status: res.status,
+          durationMs,
           neuronsEstimated: estimatedNeurons,
           prompt: cleanPrompt,
         };

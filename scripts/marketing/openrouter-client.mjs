@@ -10,8 +10,16 @@
  */
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 45_000;
 const DEFAULT_DAILY_BUDGET = 15;
+
+// Ordered by responsiveness and JSON instruction reliability on OpenRouter free tier
+const PREFERRED_FREE_MODELS = [
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'openrouter/free',
+];
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -87,7 +95,7 @@ export class OpenRouterClient {
     return list;
   }
 
-  async generateJsonCompletion({ systemPrompt, userPrompt, maxTokens = 900, temperature = 0.6 }) {
+  async generateJsonCompletion({ systemPrompt, userPrompt, maxTokens = 1200, temperature = 0.5 }) {
     if (this.getRemainingBudget() <= 0) {
       throw new OpenRouterError(`Daily OpenRouter free request budget (${this.dailyBudget}) exhausted`, {
         code: 'BUDGET_EXHAUSTED',
@@ -95,10 +103,11 @@ export class OpenRouterClient {
     }
 
     const freeModels = await this.fetchVerifiedFreeModels();
-    const candidateModels = [
-      'openrouter/free',
-      ...freeModels.filter((id) => id !== 'openrouter/free' && id.endsWith(':free') && !id.includes('lyria')).slice(0, 2),
-    ];
+    const preferredAvailable = PREFERRED_FREE_MODELS.filter((id) => freeModels.includes(id));
+    const otherFree = freeModels
+      .filter((id) => !preferredAvailable.includes(id) && id.endsWith(':free') && !id.includes('lyria'))
+      .slice(0, 2);
+    const candidateModels = [...preferredAvailable, ...otherFree];
 
     let lastErr = null;
     for (const model of candidateModels) {
@@ -106,6 +115,7 @@ export class OpenRouterClient {
 
       for (let attempt = 1; attempt <= 2; attempt++) {
         this.usage.requestCount += 1;
+        const startedAt = Date.now();
         try {
           const res = await this.#fetch(`${OPENROUTER_BASE_URL}/chat/completions`, {
             method: 'POST',
@@ -123,10 +133,10 @@ export class OpenRouterClient {
               ],
               temperature,
               max_tokens: maxTokens,
-              response_format: { type: 'json_object' },
             }),
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           });
+          const durationMs = Date.now() - startedAt;
 
           if (res.status === 401 || res.status === 403) {
             throw new OpenRouterError(`OpenRouter auth failed (HTTP ${res.status})`, {
@@ -141,7 +151,7 @@ export class OpenRouterClient {
               status: res.status,
               retryable: true,
             });
-            this.failedRequests.push({ model, attempt, error: err.message });
+            this.failedRequests.push({ model, attempt, status: res.status, durationMs, error: err.message });
             if (attempt < 2) {
               await sleep(1500 * attempt);
               continue;
@@ -156,7 +166,7 @@ export class OpenRouterClient {
               code: 'HTTP_ERROR',
               status: res.status,
             });
-            this.failedRequests.push({ model, attempt, error: err.message });
+            this.failedRequests.push({ model, attempt, status: res.status, durationMs, error: err.message });
             lastErr = err;
             break;
           }
@@ -169,7 +179,8 @@ export class OpenRouterClient {
             });
           }
 
-          const rawText = json?.choices?.[0]?.message?.content || '';
+          const msgObj = json?.choices?.[0]?.message || {};
+          const rawText = (msgObj.content || '').trim() || (msgObj.reasoning || '').trim();
           const parsed = extractJsonObject(rawText);
           const actualModel = json?.model || model;
           const requestId = json?.id || null;
@@ -180,6 +191,8 @@ export class OpenRouterClient {
           this.usage.requests.push({
             requestId,
             model: actualModel,
+            status: res.status,
+            durationMs,
             promptTokens: json?.usage?.prompt_tokens ?? null,
             completionTokens: json?.usage?.completion_tokens ?? null,
             totalTokens: json?.usage?.total_tokens ?? null,
@@ -190,17 +203,20 @@ export class OpenRouterClient {
             data: parsed,
             modelUsed: actualModel,
             requestId,
+            status: res.status,
+            durationMs,
             cost: Number.isNaN(reportedCost) ? 0 : reportedCost,
             usage: json?.usage || null,
           };
         } catch (err) {
+          const durationMs = Date.now() - startedAt;
           if (err instanceof OpenRouterError && err.code === 'AUTH_ERROR') {
-            this.failedRequests.push({ model, attempt, error: err.message });
+            this.failedRequests.push({ model, attempt, status: err.status, durationMs, error: err.message });
             throw err;
           }
           lastErr = err;
-          this.failedRequests.push({ model, attempt, error: err?.message || String(err) });
-          if (attempt < 2 && (err?.name === 'TimeoutError' || err?.code === 'RATE_LIMITED')) {
+          this.failedRequests.push({ model, attempt, status: err?.status || null, durationMs, error: err?.message || String(err) });
+          if (attempt < 2 && (err?.name === 'TimeoutError' || err?.code === 'RATE_LIMITED' || err?.code === 'EMPTY_COMPLETION')) {
             await sleep(1500);
             continue;
           }
