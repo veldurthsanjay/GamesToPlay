@@ -3,7 +3,7 @@ name: Organic Social Marketing Automation
 on:
   schedule:
     # Mon-Fri 14:00 UTC (5 posts/week rolling queue cadence; stays dry-run unless MARKETING_RECURRING_ENABLED=true)
-   - cron: '17 14 * * 1-5''
+   - cron: '17 14 * * 1-5'
     # Weekly summary report every Sunday 15:00 UTC
     - cron: '0 15 * * 0'
   workflow_dispatch:
