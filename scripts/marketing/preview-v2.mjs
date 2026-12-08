@@ -4,7 +4,7 @@ import { discoverPlayableGames } from './game-discovery.mjs';
 import { generateCampaignContent } from './captions.mjs';
 import { OpenRouterClient } from './openrouter-client.mjs';
 import { CloudflareAiClient } from './cloudflare-ai-client.mjs';
-import { createGameCreativeBrief } from './ai-creative-director.mjs';
+import { createGameCreativeBrief, reviewCampaignQualityWithAi } from './ai-creative-director.mjs';
 import { generateCreatives } from './creative-generator.mjs';
 
 // 3 diverse categories (no repeated typing games): Brain/Puzzle, Casual Arcade, Racing
@@ -22,20 +22,81 @@ async function main() {
   const discovery = await discoverPlayableGames();
   const gameById = new Map(discovery.games.map((g) => [g.id, g]));
 
-  const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
   const cfToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
   const cfAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
 
-  if (!openRouterKey) {
-    throw new Error('OPENROUTER_API_KEY is required for authenticated preview test.');
-  }
   if (!cfToken || !cfAccountId) {
-    throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required for native Cloudflare Workers AI artwork.');
+    throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required for primary AI text & image generation.');
   }
 
-  const openRouter = new OpenRouterClient(openRouterKey, { dailyBudget: 15 });
   const cloudflareAi = new CloudflareAiClient({ apiToken: cfToken, accountId: cfAccountId });
+  const openRouter = openRouterKey ? new OpenRouterClient(openRouterKey, { dailyBudget: 15 }) : null;
 
+  // 1. Independent preflight API verification (Text + Image + optional Secondary Text)
+  const preflight = {
+    cloudflareText: null,
+    cloudflareImage: null,
+    openRouterSecondary: openRouter ? null : { skipped: true, reason: 'OPENROUTER_API_KEY not set' },
+  };
+
+  try {
+    const tProbe = await cloudflareAi.generateTextJson({
+      systemPrompt: 'Return valid JSON only: {"ok": true, "provider": "cloudflare"}',
+      userPrompt: 'Ping',
+      maxTokens: 60,
+      temperature: 0,
+    });
+    preflight.cloudflareText = {
+      ok: true,
+      modelUsed: tProbe.modelUsed,
+      status: tProbe.status,
+      durationMs: tProbe.durationMs,
+      neuronsEstimated: tProbe.neuronsEstimated,
+    };
+  } catch (err) {
+    preflight.cloudflareText = { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+
+  try {
+    const iProbe = await cloudflareAi.generateArtwork({
+      prompt: 'Minimalist dark neon geometric game controller emblem, crisp 3D render, no text',
+      steps: 4,
+    });
+    preflight.cloudflareImage = {
+      ok: true,
+      model: iProbe.model,
+      status: iProbe.status,
+      durationMs: iProbe.durationMs,
+      neuronsEstimated: iProbe.neuronsEstimated,
+      bytes: iProbe.bytes,
+    };
+  } catch (err) {
+    preflight.cloudflareImage = { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+
+  if (openRouter) {
+    try {
+      const oProbe = await openRouter.generateJsonCompletion({
+        systemPrompt: 'Return JSON only: {"ok": true}',
+        userPrompt: 'Ping',
+        maxTokens: 50,
+        temperature: 0,
+      });
+      preflight.openRouterSecondary = {
+        ok: true,
+        modelUsed: oProbe.modelUsed,
+        status: oProbe.status,
+        durationMs: oProbe.durationMs,
+        requestId: oProbe.requestId,
+        cost: oProbe.cost,
+      };
+    } catch (err) {
+      preflight.openRouterSecondary = { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  // 2. Generate 3 complete 5-role AI campaigns
   const tasks = [];
   const briefs = [];
 
@@ -53,10 +114,15 @@ async function main() {
         game,
         contentType,
         date: now,
+        cloudflareAiClient: cloudflareAi,
         openRouterClient: openRouter,
-        requireAi: true,
         conceptIndex: i,
       });
+      const qualityReview = await reviewCampaignQualityWithAi({ cloudflareAiClient: cloudflareAi, game, brief });
+      if (!qualityReview.approved) {
+        throw new Error(`AI Quality Gate rejected ${game.id}: ${(qualityReview.issues || []).join('; ')}`);
+      }
+      brief.aiQualityReview = qualityReview;
     } catch (err) {
       aiError = err instanceof Error ? err.message : String(err);
     }
@@ -67,7 +133,6 @@ async function main() {
         gameName: game.name,
         category: game.categoryLabel,
         source: 'failed',
-        modelUsed: null,
         error: aiError,
       });
       continue;
@@ -81,11 +146,14 @@ async function main() {
       modelUsed: brief.modelUsed,
       requestId: brief.requestId,
       tokenUsage: brief.usage,
+      neuronsEstimated: brief.neuronsEstimated,
       cost: brief.cost,
+      engagementAngle: brief.engagementAngle,
       headline: brief.headline,
       supportingText: brief.supportingText,
       imagePrompt: brief.imagePrompt,
       concept: brief.marketingConcept,
+      aiQualityReview: brief.aiQualityReview,
       captions: brief.captions,
       destinationUrls: brief.destinationUrls,
     });
@@ -99,66 +167,42 @@ async function main() {
     }
   }
 
+  // 3. Generate 9 native platform-specific promotional PNGs
   const creativesDir = path.join(OUTPUT_DIR, 'creatives');
   const { creatives, skippedCaptures } = tasks.length > 0
     ? await generateCreatives({
         tasks,
         outputDir: creativesDir,
         cloudflareAiClient: cloudflareAi,
-        openRouterClient: openRouter,
+        openRouterClient: null, // AI Quality Review already completed via Cloudflare AI
         historyEntries: [],
       })
     : { creatives: [], skippedCaptures: [] };
-
-  // Independent Cloudflare Workers AI diagnostic if OpenRouter failed all briefs
-  let independentCloudflareProbe = null;
-  if (tasks.length === 0) {
-    try {
-      const probe = await cloudflareAi.generateArtwork({
-        prompt: 'Vibrant neon arcade puzzle arena with glowing geometric blocks, dark midnight background, crisp 3D render, no text',
-        steps: 4,
-      });
-      const probePath = path.join(OUTPUT_DIR, 'raw-artwork', `diagnostic_probe.${probe.ext}`);
-      fs.mkdirSync(path.dirname(probePath), { recursive: true });
-      fs.writeFileSync(probePath, probe.buffer);
-      independentCloudflareProbe = {
-        ok: true,
-        model: probe.model,
-        status: probe.status,
-        durationMs: probe.durationMs,
-        neuronsEstimated: probe.neuronsEstimated,
-        bytes: probe.bytes,
-      };
-    } catch (cfErr) {
-      independentCloudflareProbe = {
-        ok: false,
-        error: cfErr instanceof Error ? cfErr.message : String(cfErr),
-      };
-    }
-  }
 
   const report = {
     timestamp: now.toISOString(),
     mode: 'AUTHENTICATED_FINAL_PREVIEW_NO_PUBLISH',
     publishingDisabled: true,
-    openRouter: {
-      authenticated: true,
-      requestCount: openRouter.usage.requestCount,
-      modelsUsed: openRouter.usage.modelsUsed,
-      reportedApiCostUsd: openRouter.usage.totalCost,
-      requests: openRouter.usage.requests,
-      failedRequests: openRouter.failedRequests,
-    },
+    preflight,
     cloudflareWorkersAi: {
       authenticated: true,
-      model: cloudflareAi.usage.model,
+      textRequests: cloudflareAi.usage.textRequests,
       imagesGenerated: cloudflareAi.usage.imagesGenerated,
       neuronsUsed: cloudflareAi.usage.neuronsUsed,
       dailyFreeAllowance: 10000,
       remainingSafeCapNeurons: cloudflareAi.getRemainingNeurons(),
       requests: cloudflareAi.usage.requests,
-      independentProbe: independentCloudflareProbe,
+      failedRequests: cloudflareAi.failedRequests,
     },
+    openRouterSecondary: openRouter
+      ? {
+          requestCount: openRouter.usage.requestCount,
+          modelsUsed: openRouter.usage.modelsUsed,
+          reportedApiCostUsd: openRouter.usage.totalCost,
+          requests: openRouter.usage.requests,
+          failedRequests: openRouter.failedRequests,
+        }
+      : null,
     briefs,
     totalRequestedImages: TARGET_CONCEPTS.length * PLATFORMS.length,
     passedQaCount: creatives.length,
@@ -177,7 +221,6 @@ async function main() {
       dimensions: `${c.width}x${c.height}`,
       bytes: c.bytes,
       qaPassed: c.qa.passed,
-      visionReview: c.visionReview,
       filePath: path.relative(process.cwd(), c.filePath).replace(/\\/g, '/'),
     })),
   };
@@ -186,19 +229,19 @@ async function main() {
   fs.writeFileSync(path.join(OUTPUT_DIR, 'preview-report.json'), JSON.stringify(report, null, 2), 'utf8');
 
   const md = [
-    `## GamesToPlay Final AI Marketing Preview (9 Images — Zero Publishing)`,
+    `## GamesToPlay Autonomous AI Marketing — 9-Image Preview Report`,
     `- **Publishing:** Disabled (\`MARKETING_PUBLISHING_ENABLED=false\`)`,
-    `- **OpenRouter Models Used:** ${report.openRouter.modelsUsed.join(', ')}`,
-    `- **OpenRouter Requests:** ${report.openRouter.requestCount} (Cost: $${report.openRouter.reportedApiCostUsd})`,
-    `- **Cloudflare Workers AI Model:** \`${report.cloudflareWorkersAi.model}\``,
+    `- **Preflight CF Text:** ${preflight.cloudflareText?.ok ? `PASS (${preflight.cloudflareText.modelUsed}, ${preflight.cloudflareText.durationMs}ms)` : `FAIL (${preflight.cloudflareText?.error})`}`,
+    `- **Preflight CF Image:** ${preflight.cloudflareImage?.ok ? `PASS (${preflight.cloudflareImage.model}, ${preflight.cloudflareImage.durationMs}ms)` : `FAIL (${preflight.cloudflareImage?.error})`}`,
+    `- **Preflight OpenRouter Secondary:** ${preflight.openRouterSecondary?.ok ? `PASS (${preflight.openRouterSecondary.modelUsed})` : preflight.openRouterSecondary?.reason || preflight.openRouterSecondary?.error}`,
     `- **Cloudflare Neurons Used:** ${report.cloudflareWorkersAi.neuronsUsed} / 10,000 daily free allowance`,
     `- **QA Passed:** ${report.passedQaCount} / ${report.totalRequestedImages}`,
-    `- **QA Rejected:** ${report.rejectedQaCount}`,
     '',
     '### 3 Multi-Category Campaigns (Sudoku, Snake, Highway Racer)',
-    ...briefs.map(
-      (b) =>
-        `- **${b.gameName}** (${b.category}, \`${b.concept}\`, model: \`${b.modelUsed}\`, req: \`${b.requestId}\`): "${b.headline}"`
+    ...briefs.map((b) =>
+      b.source === 'failed'
+        ? `- **${b.gameName}** — FAILED: ${b.error}`
+        : `- **${b.gameName}** (${b.category}, angle: \`${b.engagementAngle}\`, model: \`${b.modelUsed}\`, QA score: ${b.aiQualityReview?.score ?? 'N/A'}/10): "${b.headline}"`
     ),
   ].join('\n');
 

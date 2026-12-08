@@ -5,6 +5,8 @@ import path from 'node:path';
 import { BufferClient, BufferApiError, validateTrustedUploadUrl } from './buffer-client.mjs';
 import {
   clearSavedPinterestBoard,
+  dequeueApprovedCampaign,
+  enqueueApprovedCampaign,
   getSavedPinterestBoard,
   isDuplicateCampaign,
   loadMarketingHistory,
@@ -17,6 +19,8 @@ import { selectRotatedTemplate, TEMPLATE_STYLES } from './creative-generator.mjs
 import { buildPlatformPostMetadata, ExecutionBlockedError, resolveExecutionMode } from './run-marketing.mjs';
 import { isStrictlyFreeModel, OpenRouterClient, OpenRouterError } from './openrouter-client.mjs';
 import { CloudflareAiClient, CloudflareAiError, estimateFluxSchnellNeurons } from './cloudflare-ai-client.mjs';
+import { createGameCreativeBrief } from './ai-creative-director.mjs';
+import { CircuitBreakerRegistry, parseAndRepairJson } from './resilience.mjs';
 import { sanitizeSvg } from './svg-sanitizer.mjs';
 import { validateCreativeQa } from './creative-qa.mjs';
 import { selectGameForCampaign } from './game-discovery.mjs';
@@ -625,6 +629,94 @@ await test('CloudflareAiClient estimates neurons and enforces daily free cap', a
     () => cf.generateArtwork({ prompt: 'Second image exceeding 200 neuron cap' }),
     (e) => e instanceof CloudflareAiError && e.code === 'NEURON_BUDGET_EXHAUSTED'
   );
+});
+
+// 9. Permanent resilience: JSON repair, CircuitBreaker, CF primary text, AI Quality Gate & rolling queue
+await test('parseAndRepairJson repairs markdown fences, trailing commas, and unclosed braces', async () => {
+  const repaired = parseAndRepairJson('```json\n{"headline": "Play Sudoku", "tags": ["a", "b",],\n```');
+  assert.equal(repaired.headline, 'Play Sudoku');
+  assert.deepEqual(repaired.tags, ['a', 'b']);
+});
+
+await test('CircuitBreakerRegistry opens after 2 failures and resets on success', async () => {
+  const cb = new CircuitBreakerRegistry();
+  assert.equal(cb.isOpen('cf:modelA'), false);
+  cb.recordFailure('cf:modelA', '502');
+  assert.equal(cb.isOpen('cf:modelA'), false);
+  cb.recordFailure('cf:modelA', '502');
+  assert.equal(cb.isOpen('cf:modelA'), true);
+  cb.recordSuccess('cf:modelA');
+  assert.equal(cb.isOpen('cf:modelA'), false);
+});
+
+await test('CloudflareAiClient.generateTextJson works as primary text provider and respects neuron budget', async () => {
+  const mockFetch = async () =>
+    new Response(
+      JSON.stringify({
+        success: true,
+        result: {
+          response: '{"headline":"Beat Snake Today","supportingText":"Fast classic arcade rounds in your browser","imagePrompt":"Neon emerald retro arcade snake gliding over dark grid, no text, no watermarks","instagramCaption":"Try Snake free! Tap link in bio at gamestoplay.online","facebookCaption":"Play Snake free: https://gamestoplay.online/games/snake","pinterestDescription":"Classic Snake browser game free at GamesToPlay."}',
+          usage: { prompt_tokens: 400, completion_tokens: 200 },
+        },
+      }),
+      { status: 200 }
+    );
+
+  const cf = new CloudflareAiClient({ apiToken: 't', accountId: 'a', fetchImpl: mockFetch });
+  const brief = await createGameCreativeBrief({
+    game: {
+      id: 'snake-game',
+      slug: 'snake',
+      name: 'Snake',
+      category: 'casual',
+      categoryLabel: 'Casual Browser Games',
+      canonicalUrl: 'https://gamestoplay.online/games/snake',
+      shortDescription: 'Classic arcade snake.',
+      supportedControls: ['Keyboard'],
+      estimatedSessionMinutes: 2,
+      isTwoPlayer: false,
+      isDailyChallenge: false,
+    },
+    contentType: 'weekend_gaming',
+    cloudflareAiClient: cf,
+  });
+  assert.equal(brief.source, 'cloudflare_workers_ai');
+  assert.equal(brief.headline, 'Beat Snake Today');
+  assert.ok(cf.usage.neuronsUsed > 0 && cf.usage.neuronsUsed < 100);
+});
+
+await test('createGameCreativeBrief throws when all AI providers fail (no hardcoded fallback)', async () => {
+  await assert.rejects(
+    () =>
+      createGameCreativeBrief({
+        game: { id: 'sudoku', slug: 'sudoku', name: 'Sudoku', categoryLabel: 'Brain', canonicalUrl: 'https://gamestoplay.online/games/sudoku', supportedControls: [] },
+        contentType: 'puzzle_challenge',
+      }),
+    /No AI text provider configured/
+  );
+});
+
+await test('rolling approvedQueue enqueues and dequeues existing valid creatives', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtp-queue-'));
+  const imgFile = path.join(dir, 'sudoku_ig.png');
+  fs.writeFileSync(imgFile, Buffer.from('fake-png'));
+  const h = { schemaVersion: 1, updatedAt: null, entries: [], approvedQueue: [] };
+  enqueueApprovedCampaign(h, {
+    id: 'q1',
+    gameId: 'sudoku',
+    platform: 'instagram',
+    creativeId: 'c1',
+    creativeFilePath: imgFile,
+    captionText: 'Play Sudoku',
+    captionHash: 'h1',
+    destinationUrl: 'https://gamestoplay.online/games/sudoku',
+    campaignId: 'camp1',
+    qualityScore: 9,
+  });
+  const dequeued = dequeueApprovedCampaign(h, 'instagram');
+  assert.equal(dequeued?.id, 'q1');
+  assert.equal(h.approvedQueue.length, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 console.log(`\nALL ${passed} MARKETING TESTS PASSED.`);

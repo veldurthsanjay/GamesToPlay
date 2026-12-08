@@ -9,6 +9,8 @@
  * - Enforces 30s timeouts and bounded retries on 429/5xx.
  */
 
+import { parseAndRepairJson } from './resilience.mjs';
+
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 const REQUEST_TIMEOUT_MS = 45_000;
 const DEFAULT_DAILY_BUDGET = 15;
@@ -317,23 +319,10 @@ export class OpenRouterClient {
 }
 
 export function extractJsonObject(text) {
-  const trimmed = String(text || '').trim();
-  if (!trimmed) throw new OpenRouterError('Empty AI completion content', { code: 'EMPTY_COMPLETION' });
-
-  // Strip optional markdown code fences
-  const unfenced = trimmed
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-
   try {
-    return JSON.parse(unfenced);
-  } catch {
-    const firstBrace = unfenced.indexOf('{');
-    const lastBrace = unfenced.lastIndexOf('}');
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      return JSON.parse(unfenced.slice(firstBrace, lastBrace + 1));
-    }
-    throw new OpenRouterError('AI response did not contain valid JSON', { code: 'INVALID_JSON' });
+    return parseAndRepairJson(text);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new OpenRouterError(msg, { code: /Empty/.test(msg) ? 'EMPTY_COMPLETION' : 'INVALID_JSON' });
   }
 }

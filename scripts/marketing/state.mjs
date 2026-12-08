@@ -75,6 +75,40 @@ export function clearSavedPinterestBoard(history) {
  * Atomically persists marketing history (temp file + rename).
  * Throws immediately if state cannot be written so publishing halts safely.
  */
+export function getApprovedQueue(history) {
+  return Array.isArray(history?.approvedQueue) ? history.approvedQueue : [];
+}
+
+export function enqueueApprovedCampaign(history, item) {
+  if (!Array.isArray(history.approvedQueue)) history.approvedQueue = [];
+  history.approvedQueue.push({
+    id: item.id,
+    gameId: item.gameId,
+    platform: item.platform,
+    creativeId: item.creativeId,
+    creativeFilePath: item.creativeFilePath,
+    captionText: item.captionText,
+    captionHash: item.captionHash,
+    pinTitle: item.pinTitle || null,
+    boardServiceId: item.boardServiceId || null,
+    destinationUrl: item.destinationUrl,
+    campaignId: item.campaignId,
+    qualityScore: item.qualityScore ?? null,
+    createdAt: new Date().toISOString(),
+  });
+  history.approvedQueue = history.approvedQueue.slice(-30);
+}
+
+export function dequeueApprovedCampaign(history, platform) {
+  if (!Array.isArray(history.approvedQueue)) return null;
+  const idx = history.approvedQueue.findIndex(
+    (q) => q.platform === platform && q.creativeFilePath && fs.existsSync(q.creativeFilePath)
+  );
+  if (idx === -1) return null;
+  const [item] = history.approvedQueue.splice(idx, 1);
+  return item;
+}
+
 export function saveMarketingHistory(historyPath, history) {
   const dir = path.dirname(historyPath);
   fs.mkdirSync(dir, { recursive: true });
@@ -84,6 +118,8 @@ export function saveMarketingHistory(historyPath, history) {
     ...(history.pinterestBoard ? { pinterestBoard: history.pinterestBoard } : {}),
     ...(history.aiUsage ? { aiUsage: history.aiUsage } : {}),
     ...(history.cfAiUsage ? { cfAiUsage: history.cfAiUsage } : {}),
+    ...(history.circuitBreakers ? { circuitBreakers: history.circuitBreakers } : {}),
+    approvedQueue: getApprovedQueue(history),
     entries: history.entries.slice(-1000),
   };
   const tmpPath = `${historyPath}.${process.pid}.tmp`;

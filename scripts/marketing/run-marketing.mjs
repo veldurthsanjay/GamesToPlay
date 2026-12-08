@@ -7,9 +7,11 @@ import { generateCampaignContent, pickContentTypeForDate } from './captions.mjs'
 import { generateCreatives, PLATFORM_DIMENSIONS } from './creative-generator.mjs';
 import { OpenRouterClient } from './openrouter-client.mjs';
 import { CloudflareAiClient } from './cloudflare-ai-client.mjs';
-import { createGameCreativeBrief } from './ai-creative-director.mjs';
+import { createGameCreativeBrief, reviewCampaignQualityWithAi } from './ai-creative-director.mjs';
+import { CircuitBreakerRegistry } from './resilience.mjs';
 import {
   clearSavedPinterestBoard,
+  dequeueApprovedCampaign,
   getSavedPinterestBoard,
   isDuplicateCampaign,
   loadMarketingHistory,
@@ -303,6 +305,7 @@ async function main() {
   const duplicatesSkipped = [];
   const sameRunGames = new Set();
 
+  const breakers = new CircuitBreakerRegistry(history.circuitBreakers || {});
   const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
   const openRouterClient = openRouterKey
     ? new OpenRouterClient(openRouterKey, { dailyBudget: 15, usageState: history.aiUsage || null })
@@ -312,8 +315,15 @@ async function main() {
   const cfAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
   const cloudflareAiClient =
     cfToken && cfAccountId
-      ? new CloudflareAiClient({ apiToken: cfToken, accountId: cfAccountId, usageState: history.cfAiUsage || null })
+      ? new CloudflareAiClient({
+          apiToken: cfToken,
+          accountId: cfAccountId,
+          usageState: history.cfAiUsage || null,
+          circuitBreakers: breakers,
+        })
       : null;
+
+  const queuedFallbacks = [];
 
   for (const platform of TARGET_PLATFORMS) {
     if (platform === 'pinterest' && requireBufferValidation && !pinterestStatus.ok) {
@@ -344,13 +354,26 @@ async function main() {
         game,
         contentType,
         date: now,
+        cloudflareAiClient,
         openRouterClient,
-        requireAi: !OFFLINE_PREVIEW_MODE,
         conceptIndex: tasks.length,
         pinterestBoards: chInfo?.resolvedBoard ? [chInfo.resolvedBoard] : chInfo?.boards || [],
       });
+      const qaReview = await reviewCampaignQualityWithAi({ cloudflareAiClient, game, brief });
+      if (!qaReview.approved) {
+        throw new Error(`AI Quality Gate rejected ${game.id}: ${(qaReview.issues || []).join('; ')}`);
+      }
+      brief.aiQualityReview = qaReview;
     } catch (aiErr) {
-      apiErrors.push(`AI Creative Director skipped ${game.id} (${platform}): ${aiErr instanceof Error ? aiErr.message : String(aiErr)}`);
+      const msg = aiErr instanceof Error ? aiErr.message : String(aiErr);
+      // If AI fails, check rolling approved queue before skipping (never publish low-quality fallback)
+      const approvedItem = canPublishLive ? dequeueApprovedCampaign(history, platform) : null;
+      if (approvedItem) {
+        queuedFallbacks.push(approvedItem);
+        apiErrors.push(`AI unavailable for ${platform}; using pre-approved queued campaign ${approvedItem.creativeId}.`);
+      } else {
+        apiErrors.push(`AI Creative Director skipped ${game.id} (${platform}): ${msg}`);
+      }
       continue;
     }
 
@@ -380,6 +403,7 @@ async function main() {
     tasks.push({ game, platform, content, brief });
   }
 
+  history.circuitBreakers = breakers.exportState();
   if (openRouterClient) history.aiUsage = openRouterClient.usage;
   if (cloudflareAiClient) history.cfAiUsage = cloudflareAiClient.usage;
   if (canPublishLive && (openRouterClient || cloudflareAiClient)) {

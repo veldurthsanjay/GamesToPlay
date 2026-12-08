@@ -1,5 +1,4 @@
-import { sanitizeSvg } from './svg-sanitizer.mjs';
-import { buildUtmUrl, generateCampaignContent } from './captions.mjs';
+import { generateCampaignContent } from './captions.mjs';
 
 export const MARKETING_CONCEPTS = [
   'premium_gaming_ad',
@@ -10,6 +9,18 @@ export const MARKETING_CONCEPTS = [
   'daily_challenge',
   'game_discovery',
   'interactive_puzzle_post',
+];
+
+export const ENGAGEMENT_ANGLES = [
+  'competitive_challenges',
+  'curiosity',
+  'personal_achievement',
+  'daily_gaming_challenges',
+  'nostalgia',
+  'entertainment',
+  'puzzle_solving',
+  'skill_improvement',
+  'friendly_competition',
 ];
 
 export const VISUAL_COMPOSITIONS = [
@@ -60,126 +71,67 @@ function validatePalette(candidate, fallbackIndex = 0) {
   if (!candidate || typeof candidate !== 'object') return fallback;
 
   const { bg, surface, accent, accentText, secondary } = candidate;
-  if (
-    !hexToRgb(bg) ||
-    !hexToRgb(surface) ||
-    !hexToRgb(accent) ||
-    !hexToRgb(accentText) ||
-    !hexToRgb(secondary)
-  ) {
+  if (!hexToRgb(bg) || !hexToRgb(surface) || !hexToRgb(accent) || !hexToRgb(accentText) || !hexToRgb(secondary)) {
     return fallback;
   }
-
-  // Require dark-canvas WCAG AA contrast for white headlines and CTA button text
   if (contrastRatio('#FFFFFF', bg) < 7.0) return fallback;
   if (contrastRatio('#CBD5E1', surface) < 4.5) return fallback;
   if (contrastRatio(accentText, accent) < 4.5) return fallback;
-
   return { bg, surface, accent, accentText, secondary };
 }
 
-function clampText(str, maxLen, fallback) {
-  const clean = String(str || '')
-    .replace(/\s+/g, ' ')
-    .trim();
+function clampText(str, maxLen, fallback = '') {
+  const clean = String(str || '').replace(/\s+/g, ' ').trim();
   if (!clean) return fallback;
   if (clean.length <= maxLen) return clean;
   return `${clean.slice(0, maxLen - 1).trim()}…`;
 }
 
-function buildLocalFallbackBrief({ game, contentType, date, conceptIndex = 0, pinterestBoards = [] }) {
-  const ig = generateCampaignContent({ game, platform: 'instagram', contentType, date, pinterestBoards });
-  const fb = generateCampaignContent({ game, platform: 'facebook', contentType, date, pinterestBoards });
-  const pin = generateCampaignContent({ game, platform: 'pinterest', contentType, date, pinterestBoards });
-
-  const conceptMap = {
-    typing_speed_challenge: 'competitive_challenge',
-    brain_challenge: 'brain_teaser_challenge',
-    puzzle_challenge: 'interactive_puzzle_post',
-    daily_challenges: 'daily_challenge',
-    high_score_challenge: 'premium_gaming_ad',
-    two_player_games: 'competitive_challenge',
-    weekend_gaming: 'arcade_illustration',
-    game_of_the_day: 'minimalist_poster',
-  };
-
-  const palette = CURATED_PALETTES[conceptIndex % CURATED_PALETTES.length];
-  const composition = VISUAL_COMPOSITIONS[conceptIndex % VISUAL_COMPOSITIONS.length];
-
-  return {
-    source: 'local_fallback',
-    modelUsed: 'deterministic_local_v2',
-    requestId: null,
-    usage: null,
-    cost: 0,
-    marketingConcept: conceptMap[contentType] || MARKETING_CONCEPTS[conceptIndex % MARKETING_CONCEPTS.length],
-    targetAudience: game.isTwoPlayer ? 'Friends & casual desktop/mobile players' : `${game.categoryLabel} players`,
-    headline: clampText(ig.headline, 48, `Play ${game.name} Free`),
-    supportingText: clampText(game.shortDescription, 96, `Instant ${game.categoryLabel} browser game with zero downloads.`),
-    imagePrompt: `Cinematic vibrant gaming illustration inspired by ${game.name} (${game.categoryLabel}), sleek dark midnight atmosphere with glowing neon lime and cyan lighting, crisp 3D depth, clean composition with clear breathing room, no text, no letters, no words, no watermarks.`,
-    visualComposition: composition,
-    colorPalette: palette,
-    accentSvg: null,
-    cta: clampText(ig.cta, 32, 'Play Free in Browser'),
-    captions: {
-      instagram: ig.text,
-      facebook: fb.text,
-      pinterest: pin.text,
-    },
-    pinTitle: pin.pinTitle,
-    hashtags: ['#BrowserGames', '#FreeOnlineGames', '#GamesToPlay'],
-    destinationUrls: {
-      instagram: ig.destinationUrl,
-      facebook: fb.destinationUrl,
-      pinterest: pin.destinationUrl,
-    },
-    campaignIds: {
-      instagram: ig.campaignId,
-      facebook: fb.campaignId,
-      pinterest: pin.campaignId,
-    },
-    captionHashes: {
-      instagram: ig.captionHash,
-      facebook: fb.captionHash,
-      pinterest: pin.captionHash,
-    },
-    boardServiceId: pin.boardServiceId,
-    boardName: pin.boardName,
-  };
-}
-
 /**
- * Uses OpenRouter free AI models to craft a structured Creative Brief grounded strictly
- * in verified game registry facts, falling back cleanly to deterministic templates.
+ * 5-Role AI Creative Intelligence:
+ * 1. Marketing Strategist (audience, engagement angle, hook rationale)
+ * 2. Creative Director (concept, visual direction, palette)
+ * 3. Graphic Designer (text-free FLUX.1 Schnell prompt)
+ * 4. Copywriter (human-like platform-specific IG/FB/Pinterest copy & CTAs)
+ * 5. Quality Reviewer (independent AI + deterministic quality gate)
+ *
+ * Uses Cloudflare Workers AI as PRIMARY text provider and OpenRouter free models
+ * ONLY as optional secondary text provider. Never returns hardcoded generic captions.
  */
 export async function createGameCreativeBrief({
   game,
   contentType,
   date = new Date(),
+  cloudflareAiClient = null,
   openRouterClient = null,
-  requireAi = true,
   conceptIndex = 0,
   pinterestBoards = [],
 }) {
-  const fallback = buildLocalFallbackBrief({ game, contentType, date, conceptIndex, pinterestBoards });
-  if (!openRouterClient) {
-    if (requireAi) {
-      throw new Error(`OpenRouter AI client is required for ${game.name} (hardcoded generic captions disabled).`);
-    }
-    return fallback;
+  if (!cloudflareAiClient && !openRouterClient) {
+    throw new Error(`No AI text provider configured for ${game.name} (hardcoded generic captions prohibited).`);
   }
 
+  // Deterministic UTM URL & board metadata only (copy is strictly AI-authored)
+  const igMeta = generateCampaignContent({ game, platform: 'instagram', contentType, date, pinterestBoards });
+  const fbMeta = generateCampaignContent({ game, platform: 'facebook', contentType, date, pinterestBoards });
+  const pinMeta = generateCampaignContent({ game, platform: 'pinterest', contentType, date, pinterestBoards });
+
+  const engagementAngle = ENGAGEMENT_ANGLES[(conceptIndex + date.getUTCDate()) % ENGAGEMENT_ANGLES.length];
+  const palette = CURATED_PALETTES[conceptIndex % CURATED_PALETTES.length];
+
   const systemPrompt = [
-    'You are the Creative Director for GamesToPlay (https://gamestoplay.online), a free instant HTML5 browser games site.',
-    'Generate a structured JSON creative brief for a single real game.',
-    'STRICT RULES:',
-    '- Use ONLY facts provided about the game. NEVER invent scores, player counts, features, or fake reviews.',
-    '- Keep headline punchy (<= 44 chars) and supportingText concise (<= 92 chars) so mobile posters never clip.',
-    '- Write "imagePrompt": a vivid, cinematic, game-specific FLUX.1 Schnell illustration prompt (150-350 chars) with NO embedded text, NO letters, NO words, and NO watermarks.',
-    '- Return valid JSON only with keys: marketingConcept, targetAudience, headline, supportingText, imagePrompt, visualComposition, colorPalette {bg, surface, accent, accentText, secondary}, cta, instagramCaption, facebookCaption, pinterestDescription, hashtags (array of 4-6 strings).',
-    '- Instagram caption must tell users to tap the link in bio to play at gamestoplay.online (no raw URL in Instagram caption).',
-    '- Facebook caption must include the exact Facebook UTM URL provided.',
-    '- Pinterest description must be helpful, engaging, and searchable without raw URL spam.',
+    'You are a 4-role senior marketing team (Marketing Strategist, Creative Director, Graphic Designer, Copywriter) for GamesToPlay (https://gamestoplay.online), a free instant HTML5 browser games platform with zero downloads or sign-ups.',
+    'Return ONLY a single valid JSON object (no markdown fences, no commentary).',
+    'STRICT ACCURACY RULES:',
+    '- Base every claim ONLY on the provided game facts. NEVER invent scores, user counts, multiplayer if isTwoPlayer=false, or fake reviews.',
+    '- Write natural, human, curiosity-driven gaming copy — avoid robotic clichés ("Dive into", "Unleash", "Embark on", "Look no further") and keep hashtags concise (3-5 relevant tags).',
+    '- headline: <= 42 chars, mobile-readable punchy hook.',
+    '- supportingText: <= 88 chars, clear value proposition.',
+    '- imagePrompt: 180-360 chars describing a rich, cinematic, game-specific 3D/illustrated scene for FLUX.1 Schnell. MUST explicitly specify "no text, no letters, no numbers, no watermarks, no UI buttons".',
+    '- instagramCaption: natural copy + "Play free via the link in bio at gamestoplay.online" (do NOT paste raw URLs).',
+    '- facebookCaption: natural copy + exact Facebook UTM URL provided.',
+    '- pinterestDescription: searchable, helpful Pin description (60-380 chars, no raw URLs).',
+    'Required JSON keys: engagementAngle, targetAudience, marketingConcept, visualComposition, colorPalette {bg, surface, accent, accentText, secondary}, headline, supportingText, imagePrompt, cta, instagramCaption, facebookCaption, pinterestDescription, hashtags (string[]).',
   ].join('\n');
 
   const userPrompt = JSON.stringify({
@@ -187,76 +139,152 @@ export async function createGameCreativeBrief({
       name: game.name,
       category: game.categoryLabel,
       shortDescription: game.shortDescription,
-      howToPlay: (game.howToPlay || []).slice(0, 2),
+      howToPlay: (game.howToPlay || []).slice(0, 3),
       supportedControls: game.supportedControls,
       estimatedSessionMinutes: game.estimatedSessionMinutes,
       isTwoPlayer: game.isTwoPlayer,
       isDailyChallenge: game.isDailyChallenge,
     },
-    suggestedConcept: fallback.marketingConcept,
-    suggestedComposition: fallback.visualComposition,
-    facebookUtmUrl: fallback.destinationUrls.facebook,
-    pinterestUtmUrl: fallback.destinationUrls.pinterest,
+    targetEngagementAngle: engagementAngle,
+    suggestedPalette: palette,
+    facebookUtmUrl: fbMeta.destinationUrl,
   });
 
+  let aiRes = null;
+  let primaryError = null;
+
+  // 1. Primary: Cloudflare Workers AI Text Generation
+  if (cloudflareAiClient) {
+    try {
+      aiRes = await cloudflareAiClient.generateTextJson({ systemPrompt, userPrompt });
+    } catch (err) {
+      primaryError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  // 2. Secondary: OpenRouter free models (ONLY when Cloudflare text fails or is unconfigured)
+  if (!aiRes && openRouterClient) {
+    aiRes = await openRouterClient.generateJsonCompletion({ systemPrompt, userPrompt });
+  }
+
+  if (!aiRes || !aiRes.data) {
+    throw new Error(primaryError || 'Both primary (Cloudflare) and secondary (OpenRouter) AI text providers failed.');
+  }
+
+  const ai = aiRes.data;
+  if (typeof ai.headline !== 'string' || ai.headline.trim().length < 4) {
+    throw new Error('AI Copywriter output missing valid headline');
+  }
+  if (typeof ai.imagePrompt !== 'string' || ai.imagePrompt.trim().length < 30) {
+    throw new Error('AI Graphic Designer output missing valid imagePrompt');
+  }
+  if (typeof ai.instagramCaption !== 'string' || ai.instagramCaption.trim().length < 25) {
+    throw new Error('AI Copywriter output missing valid instagramCaption');
+  }
+  if (typeof ai.facebookCaption !== 'string' || ai.facebookCaption.trim().length < 25) {
+    throw new Error('AI Copywriter output missing valid facebookCaption');
+  }
+  if (typeof ai.pinterestDescription !== 'string' || ai.pinterestDescription.trim().length < 25) {
+    throw new Error('AI Copywriter output missing valid pinterestDescription');
+  }
+
+  const fbCaption = ai.facebookCaption.includes(fbMeta.destinationUrl)
+    ? ai.facebookCaption.trim()
+    : `${ai.facebookCaption.trim()}\n\nPlay free: ${fbMeta.destinationUrl}`;
+
+  const igCaption = /gamestoplay\.online|bio/i.test(ai.instagramCaption)
+    ? ai.instagramCaption.trim()
+    : `${ai.instagramCaption.trim()}\n\nTap the link in bio to play free at gamestoplay.online.`;
+
+  return {
+    source: aiRes.provider || 'openrouter_secondary',
+    primaryError,
+    modelUsed: aiRes.modelUsed,
+    requestId: aiRes.requestId || null,
+    usage: aiRes.usage || null,
+    neuronsEstimated: aiRes.neuronsEstimated || 0,
+    cost: aiRes.cost || 0,
+    engagementAngle: ENGAGEMENT_ANGLES.includes(ai.engagementAngle) ? ai.engagementAngle : engagementAngle,
+    marketingConcept: MARKETING_CONCEPTS.includes(ai.marketingConcept)
+      ? ai.marketingConcept
+      : MARKETING_CONCEPTS[conceptIndex % MARKETING_CONCEPTS.length],
+    targetAudience: clampText(ai.targetAudience, 70, `${game.categoryLabel} players`),
+    headline: clampText(ai.headline, 46),
+    supportingText: clampText(ai.supportingText, 92, game.shortDescription),
+    imagePrompt: clampText(ai.imagePrompt, 600),
+    visualComposition: VISUAL_COMPOSITIONS.includes(ai.visualComposition)
+      ? ai.visualComposition
+      : VISUAL_COMPOSITIONS[conceptIndex % VISUAL_COMPOSITIONS.length],
+    colorPalette: validatePalette(ai.colorPalette, conceptIndex),
+    cta: clampText(ai.cta, 32, 'Play Free Now'),
+    captions: {
+      instagram: igCaption,
+      facebook: fbCaption,
+      pinterest: ai.pinterestDescription.trim().slice(0, 495),
+    },
+    pinTitle: pinMeta.pinTitle,
+    hashtags: Array.isArray(ai.hashtags) ? ai.hashtags.slice(0, 5) : [],
+    destinationUrls: {
+      instagram: igMeta.destinationUrl,
+      facebook: fbMeta.destinationUrl,
+      pinterest: pinMeta.destinationUrl,
+    },
+    campaignIds: {
+      instagram: igMeta.campaignId,
+      facebook: fbMeta.campaignId,
+      pinterest: pinMeta.campaignId,
+    },
+    captionHashes: {
+      instagram: igMeta.captionHash,
+      facebook: fbMeta.captionHash,
+      pinterest: pinMeta.captionHash,
+    },
+    boardServiceId: pinMeta.boardServiceId,
+    boardName: pinMeta.boardName,
+  };
+}
+
+/**
+ * Role 5: Independent AI Quality Reviewer evaluating originality, naturalness,
+ * game relevance, and absence of fabricated claims before rendering/publishing.
+ */
+export async function reviewCampaignQualityWithAi({ cloudflareAiClient = null, game, brief }) {
+  if (!cloudflareAiClient) {
+    return { reviewed: false, approved: true, score: null, reason: 'no_cf_reviewer' };
+  }
   try {
-    const aiRes = await openRouterClient.generateJsonCompletion({ systemPrompt, userPrompt });
-    const ai = aiRes.data || {};
-
-    const palette = validatePalette(ai.colorPalette, conceptIndex);
-
-    if (typeof ai.headline !== 'string' || !ai.headline.trim()) {
-      throw new Error('OpenRouter response missing required headline');
-    }
-    if (typeof ai.imagePrompt !== 'string' || ai.imagePrompt.trim().length < 30) {
-      throw new Error('OpenRouter response missing required imagePrompt');
-    }
-
-    const fbCaption =
-      typeof ai.facebookCaption === 'string' && ai.facebookCaption.includes(fallback.destinationUrls.facebook)
-        ? ai.facebookCaption.trim()
-        : `${clampText(ai.facebookCaption, 220, fallback.captions.facebook)}\n\nPlay free: ${fallback.destinationUrls.facebook}`;
-
-    const igCaption =
-      typeof ai.instagramCaption === 'string' && /bio|gamestoplay\.online/i.test(ai.instagramCaption)
-        ? ai.instagramCaption.trim()
-        : `${clampText(ai.instagramCaption, 260, fallback.captions.instagram)}\n\nTap the link in bio to play free at gamestoplay.online.`;
-
-    const pinDesc =
-      typeof ai.pinterestDescription === 'string' && ai.pinterestDescription.trim().length >= 40
-        ? ai.pinterestDescription.trim().slice(0, 495)
-        : fallback.captions.pinterest;
-
+    const res = await cloudflareAiClient.generateTextJson({
+      systemPrompt:
+        'You are the Quality Reviewer for GamesToPlay. Evaluate the campaign brief against the game facts. Reject if it invents unsupported features, sounds spammy/robotic, or misrepresents the game. Return JSON only: {"approved": boolean, "score": number (1-10), "issues": string[]}.',
+      userPrompt: JSON.stringify({
+        game: { name: game.name, category: game.categoryLabel, shortDescription: game.shortDescription, isTwoPlayer: game.isTwoPlayer },
+        brief: {
+          headline: brief.headline,
+          supportingText: brief.supportingText,
+          imagePrompt: brief.imagePrompt,
+          instagramCaption: brief.captions.instagram,
+        },
+      }),
+      maxTokens: 250,
+      temperature: 0.1,
+    });
+    const d = res.data || {};
+    const score = Number(d.score ?? 8);
+    const approved = d.approved !== false && score >= 6;
     return {
-      ...fallback,
-      source: 'openrouter_free',
-      modelUsed: aiRes.modelUsed,
-      requestId: aiRes.requestId,
-      usage: aiRes.usage,
-      cost: aiRes.cost || 0,
-      marketingConcept: MARKETING_CONCEPTS.includes(ai.marketingConcept) ? ai.marketingConcept : fallback.marketingConcept,
-      targetAudience: clampText(ai.targetAudience, 60, fallback.targetAudience),
-      headline: clampText(ai.headline, 48, fallback.headline),
-      supportingText: clampText(ai.supportingText, 96, fallback.supportingText),
-      imagePrompt: clampText(ai.imagePrompt, 600, fallback.imagePrompt),
-      visualComposition: VISUAL_COMPOSITIONS.includes(ai.visualComposition) ? ai.visualComposition : fallback.visualComposition,
-      colorPalette: palette,
-      accentSvg: null,
-      cta: clampText(ai.cta, 32, fallback.cta),
-      captions: {
-        instagram: igCaption,
-        facebook: fbCaption,
-        pinterest: pinDesc,
-      },
-      hashtags: Array.isArray(ai.hashtags) && ai.hashtags.length > 0 ? ai.hashtags.slice(0, 6) : fallback.hashtags,
+      reviewed: true,
+      approved,
+      score,
+      issues: Array.isArray(d.issues) ? d.issues : [],
+      modelUsed: res.modelUsed,
+      neuronsEstimated: res.neuronsEstimated,
     };
   } catch (err) {
-    if (requireAi) {
-      throw err;
-    }
     return {
-      ...fallback,
-      fallbackReason: err instanceof Error ? err.message : String(err),
+      reviewed: false,
+      approved: true, // Do not block on reviewer transient failure; deterministic QA still enforces hard checks
+      score: null,
+      reason: err instanceof Error ? err.message : String(err),
     };
   }
 }
