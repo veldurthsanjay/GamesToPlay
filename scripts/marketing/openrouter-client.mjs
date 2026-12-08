@@ -52,8 +52,8 @@ export class OpenRouterClient {
     const today = new Date().toISOString().slice(0, 10);
     this.usage =
       usageState && usageState.date === today
-        ? usageState
-        : { date: today, requestCount: 0, totalCost: 0, modelsUsed: [] };
+        ? { requests: [], ...usageState }
+        : { date: today, requestCount: 0, totalCost: 0, modelsUsed: [], requests: [] };
     this.verifiedFreeModels = null;
     this.failedRequests = [];
   }
@@ -172,14 +172,24 @@ export class OpenRouterClient {
           const rawText = json?.choices?.[0]?.message?.content || '';
           const parsed = extractJsonObject(rawText);
           const actualModel = json?.model || model;
+          const requestId = json?.id || null;
           if (!this.usage.modelsUsed.includes(actualModel)) {
             this.usage.modelsUsed.push(actualModel);
           }
           this.usage.totalCost += Number.isNaN(reportedCost) ? 0 : reportedCost;
+          this.usage.requests.push({
+            requestId,
+            model: actualModel,
+            promptTokens: json?.usage?.prompt_tokens ?? null,
+            completionTokens: json?.usage?.completion_tokens ?? null,
+            totalTokens: json?.usage?.total_tokens ?? null,
+            cost: Number.isNaN(reportedCost) ? 0 : reportedCost,
+          });
 
           return {
             data: parsed,
             modelUsed: actualModel,
+            requestId,
             cost: Number.isNaN(reportedCost) ? 0 : reportedCost,
             usage: json?.usage || null,
           };
@@ -200,6 +210,93 @@ export class OpenRouterClient {
     }
 
     throw lastErr || new OpenRouterError('All free OpenRouter models failed', { code: 'ALL_FREE_FAILED' });
+  }
+
+  /**
+   * Optional multimodal visual QA using an eligible zero-price vision model.
+   * Never uses paid models and gracefully reports unavailable if rate-limited.
+   */
+  async reviewImageWithFreeVision({ pngBuffer, gameName, headline }) {
+    if (this.getRemainingBudget() <= 0) {
+      return { reviewed: false, reason: 'daily_budget_reserved' };
+    }
+    try {
+      const freeModels = await this.fetchVerifiedFreeModels();
+      const visionCandidates = [
+        'nvidia/nemotron-3.5-super-vl:free',
+        'google/gemma-4-31b-it:free',
+        'google/gemma-4-26b-a4b-it:free',
+      ].filter((id) => freeModels.includes(id));
+
+      if (visionCandidates.length === 0) {
+        return { reviewed: false, reason: 'no_free_vision_model_listed' };
+      }
+
+      const model = visionCandidates[0];
+      this.usage.requestCount += 1;
+      const b64 = pngBuffer.toString('base64');
+      const res = await this.#fetch(`${OPENROUTER_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.#apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://gamestoplay.online',
+          'X-Title': 'GamesToPlay Visual QA',
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: `Inspect this promotional gaming poster for "${gameName}" (headline: "${headline}"). Return JSON only: {"approved": boolean, "issues": string[]}. Reject only if text is clipped/unreadable, branding "GamesToPlay" is missing, or artwork is blank/corrupted/unrelated.`,
+                },
+                {
+                  type: 'image_url',
+                  image_url: { url: `data:image/png;base64,${b64}` },
+                },
+              ],
+            },
+          ],
+          temperature: 0.1,
+          max_tokens: 250,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
+      if (!res.ok) {
+        return { reviewed: false, reason: `vision_http_${res.status}` };
+      }
+      const json = await res.json();
+      const cost = Number(json?.usage?.cost ?? 0);
+      if (!Number.isNaN(cost) && cost > 0) {
+        return { reviewed: false, reason: 'vision_non_zero_cost_rejected' };
+      }
+      const parsed = extractJsonObject(json?.choices?.[0]?.message?.content || '');
+      const actualModel = json?.model || model;
+      if (!this.usage.modelsUsed.includes(actualModel)) this.usage.modelsUsed.push(actualModel);
+      this.usage.requests.push({
+        requestId: json?.id || null,
+        model: actualModel,
+        promptTokens: json?.usage?.prompt_tokens ?? null,
+        completionTokens: json?.usage?.completion_tokens ?? null,
+        totalTokens: json?.usage?.total_tokens ?? null,
+        cost: 0,
+        purpose: 'vision_qa',
+      });
+
+      return {
+        reviewed: true,
+        approved: parsed?.approved !== false,
+        issues: Array.isArray(parsed?.issues) ? parsed.issues : [],
+        modelUsed: actualModel,
+        requestId: json?.id || null,
+      };
+    } catch (err) {
+      return { reviewed: false, reason: err instanceof Error ? err.message : String(err) };
+    }
   }
 }
 

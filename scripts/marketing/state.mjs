@@ -83,6 +83,7 @@ export function saveMarketingHistory(historyPath, history) {
     updatedAt: new Date().toISOString(),
     ...(history.pinterestBoard ? { pinterestBoard: history.pinterestBoard } : {}),
     ...(history.aiUsage ? { aiUsage: history.aiUsage } : {}),
+    ...(history.cfAiUsage ? { cfAiUsage: history.cfAiUsage } : {}),
     entries: history.entries.slice(-1000),
   };
   const tmpPath = `${historyPath}.${process.pid}.tmp`;

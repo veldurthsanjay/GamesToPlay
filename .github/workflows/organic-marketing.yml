@@ -46,7 +46,7 @@ on:
           - 'false'
           - 'true'
       preview_v2:
-        description: 'Generate 15 V2 AI preview images (5 games x 3 platforms) without publishing'
+        description: 'Generate 9 final AI preview images (3 campaigns x 3 platforms) + raw AI artwork without publishing'
         required: true
         default: 'false'
         type: choice
@@ -107,11 +107,14 @@ jobs:
             git -C .marketing-state push origin marketing-state
           fi
 
-      - name: Run V2 15-Image Preview Only (No Publishing)
+      - name: Run Final 9-Image AI Preview Only (No Publishing)
         if: ${{ inputs.preview_v2 == 'true' }}
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          MARKETING_OUTPUT_DIR: artifacts/marketing/preview-v2
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MARKETING_PUBLISHING_ENABLED: 'false'
+          MARKETING_OUTPUT_DIR: artifacts/marketing/preview-final
         run: node scripts/marketing/preview-v2.mjs
 
       - name: Run Organic Marketing Engine
@@ -119,6 +122,9 @@ jobs:
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MARKETING_PUBLISHING_ENABLED: ${{ vars.MARKETING_PUBLISHING_ENABLED || 'false' }}
           OFFLINE_PREVIEW_MODE: 'false'
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}

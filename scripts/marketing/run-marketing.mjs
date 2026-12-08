@@ -6,6 +6,7 @@ import { discoverPlayableGames, selectGameForCampaign } from './game-discovery.m
 import { generateCampaignContent, pickContentTypeForDate } from './captions.mjs';
 import { generateCreatives, PLATFORM_DIMENSIONS } from './creative-generator.mjs';
 import { OpenRouterClient } from './openrouter-client.mjs';
+import { CloudflareAiClient } from './cloudflare-ai-client.mjs';
 import { createGameCreativeBrief } from './ai-creative-director.mjs';
 import {
   clearSavedPinterestBoard,
@@ -33,6 +34,7 @@ const TARGET_PLATFORMS = RAW_PLATFORMS
   .filter((s) => s === 'instagram' || s === 'facebook' || s === 'pinterest');
 
 const OFFLINE_PREVIEW_MODE = parseBool(process.env.OFFLINE_PREVIEW_MODE, false);
+const PUBLISHING_ENABLED = parseBool(process.env.MARKETING_PUBLISHING_ENABLED, false);
 const RECURRING_ENABLED = parseBool(process.env.MARKETING_RECURRING_ENABLED, false);
 const CONTROLLED_TEST_APPROVED = parseBool(
   process.env.MARKETING_CONTROLLED_TEST_APPROVED ?? process.env.CONTROLLED_TEST_APPROVED,
@@ -116,6 +118,7 @@ export function resolveExecutionMode({
   eventName = EVENT_NAME,
   dryRun = DRY_RUN,
   offlinePreview = OFFLINE_PREVIEW_MODE,
+  publishingEnabled = PUBLISHING_ENABLED,
   recurringEnabled = RECURRING_ENABLED,
   controlledTestMode = CONTROLLED_TEST_MODE,
   controlledTestApproved = CONTROLLED_TEST_APPROVED,
@@ -123,6 +126,7 @@ export function resolveExecutionMode({
   const requestedInputs = {
     eventName: eventName || 'manual',
     dryRun: Boolean(dryRun),
+    publishingEnabled: Boolean(publishingEnabled),
     controlledTest: Boolean(controlledTestMode),
     approved: Boolean(controlledTestApproved),
     recurringEnabled: Boolean(recurringEnabled),
@@ -139,8 +143,13 @@ export function resolveExecutionMode({
     };
   }
 
-  if (dryRun) {
+  if (dryRun || !publishingEnabled) {
     const modeName = eventName === 'schedule' && !recurringEnabled ? 'DRY_RUN_RECURRING_DISABLED' : 'DRY_RUN';
+    if (!dryRun && !publishingEnabled && eventName === 'workflow_dispatch') {
+      const reason =
+        'Blocked live publishing: MARKETING_PUBLISHING_ENABLED is not "true". Set repository variable MARKETING_PUBLISHING_ENABLED=true after approving creative previews.';
+      throw new ExecutionBlockedError(reason, { mode: 'BLOCKED_PUBLISHING_DISABLED', requestedInputs, blockReason: reason });
+    }
     return {
       mode: modeName,
       canPublishLive: false,
@@ -225,7 +234,7 @@ async function main() {
     if (!apiKey.trim()) {
       throw new Error('BUFFER_API_KEY is required when OFFLINE_PREVIEW_MODE is false');
     }
-    buffer = new BufferClient(apiKey);
+    buffer = new BufferClient(apiKey, { publishingEnabled: canPublishLive && PUBLISHING_ENABLED });
     const orgs = await buffer.getOrganizations();
     organization = orgs[0] || null;
     if (!organization) {
@@ -299,6 +308,13 @@ async function main() {
     ? new OpenRouterClient(openRouterKey, { dailyBudget: 15, usageState: history.aiUsage || null })
     : null;
 
+  const cfToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+  const cfAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const cloudflareAiClient =
+    cfToken && cfAccountId
+      ? new CloudflareAiClient({ apiToken: cfToken, accountId: cfAccountId, usageState: history.cfAiUsage || null })
+      : null;
+
   for (const platform of TARGET_PLATFORMS) {
     if (platform === 'pinterest' && requireBufferValidation && !pinterestStatus.ok) {
       continue;
@@ -322,14 +338,21 @@ async function main() {
     });
     sameRunGames.add(game.id);
 
-    const brief = await createGameCreativeBrief({
-      game,
-      contentType,
-      date: now,
-      openRouterClient,
-      conceptIndex: tasks.length,
-      pinterestBoards: chInfo?.resolvedBoard ? [chInfo.resolvedBoard] : chInfo?.boards || [],
-    });
+    let brief;
+    try {
+      brief = await createGameCreativeBrief({
+        game,
+        contentType,
+        date: now,
+        openRouterClient,
+        requireAi: !OFFLINE_PREVIEW_MODE,
+        conceptIndex: tasks.length,
+        pinterestBoards: chInfo?.resolvedBoard ? [chInfo.resolvedBoard] : chInfo?.boards || [],
+      });
+    } catch (aiErr) {
+      apiErrors.push(`AI Creative Director skipped ${game.id} (${platform}): ${aiErr instanceof Error ? aiErr.message : String(aiErr)}`);
+      continue;
+    }
 
     const content = generateCampaignContent({
       game,
@@ -357,19 +380,20 @@ async function main() {
     tasks.push({ game, platform, content, brief });
   }
 
-  if (openRouterClient) {
-    history.aiUsage = openRouterClient.usage;
-    if (canPublishLive) {
-      saveMarketingHistory(HISTORY_PATH, history);
-    }
+  if (openRouterClient) history.aiUsage = openRouterClient.usage;
+  if (cloudflareAiClient) history.cfAiUsage = cloudflareAiClient.usage;
+  if (canPublishLive && (openRouterClient || cloudflareAiClient)) {
+    saveMarketingHistory(HISTORY_PATH, history);
   }
 
-  // 5. Render V2 AI-directed vector creatives & validate via automated QA
+  // 5. Render V2 AI-directed Cloudflare FLUX.1 Schnell creatives & validate via automated QA
   const creativesDir = path.join(OUTPUT_DIR, 'creatives');
   const { creatives, skippedCaptures } = tasks.length > 0
     ? await generateCreatives({
         tasks,
         outputDir: creativesDir,
+        cloudflareAiClient,
+        openRouterClient,
         historyEntries: history.entries,
       })
     : { creatives: [], skippedCaptures: [] };

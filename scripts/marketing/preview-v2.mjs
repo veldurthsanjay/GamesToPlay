@@ -3,27 +3,38 @@ import path from 'node:path';
 import { discoverPlayableGames } from './game-discovery.mjs';
 import { generateCampaignContent } from './captions.mjs';
 import { OpenRouterClient } from './openrouter-client.mjs';
+import { CloudflareAiClient } from './cloudflare-ai-client.mjs';
 import { createGameCreativeBrief } from './ai-creative-director.mjs';
 import { generateCreatives } from './creative-generator.mjs';
 
+// 3 diverse categories (no repeated typing games): Brain/Puzzle, Casual Arcade, Racing
 const TARGET_CONCEPTS = [
-  { gameId: 'typing-speed-test', contentType: 'typing_speed_challenge' },
-  { gameId: 'reaction-time-test', contentType: 'high_score_challenge' },
   { gameId: 'sudoku', contentType: 'puzzle_challenge' },
   { gameId: 'snake-game', contentType: 'weekend_gaming' },
-  { gameId: 'memory-cards', contentType: 'brain_challenge' },
+  { gameId: 'highway-racer', contentType: 'high_score_challenge' },
 ];
 
 const PLATFORMS = ['instagram', 'facebook', 'pinterest'];
-const OUTPUT_DIR = path.resolve(process.env.MARKETING_OUTPUT_DIR || 'artifacts/marketing/preview-v2');
+const OUTPUT_DIR = path.resolve(process.env.MARKETING_OUTPUT_DIR || 'artifacts/marketing/preview-final');
 
 async function main() {
   const now = new Date();
   const discovery = await discoverPlayableGames();
   const gameById = new Map(discovery.games.map((g) => [g.id, g]));
 
-  const apiKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openRouter = apiKey ? new OpenRouterClient(apiKey, { dailyBudget: 15 }) : null;
+  const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const cfToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+  const cfAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+
+  if (!openRouterKey) {
+    throw new Error('OPENROUTER_API_KEY is required for authenticated preview test.');
+  }
+  if (!cfToken || !cfAccountId) {
+    throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required for native Cloudflare Workers AI artwork.');
+  }
+
+  const openRouter = new OpenRouterClient(openRouterKey, { dailyBudget: 15 });
+  const cloudflareAi = new CloudflareAiClient({ apiToken: cfToken, accountId: cfAccountId });
 
   const tasks = [];
   const briefs = [];
@@ -40,9 +51,26 @@ async function main() {
       contentType,
       date: now,
       openRouterClient: openRouter,
+      requireAi: true,
       conceptIndex: i,
     });
-    briefs.push({ gameId, gameName: game.name, source: brief.source, modelUsed: brief.modelUsed, cost: brief.cost, headline: brief.headline, concept: brief.marketingConcept, fallbackReason: brief.fallbackReason || null });
+
+    briefs.push({
+      gameId,
+      gameName: game.name,
+      category: game.categoryLabel,
+      source: brief.source,
+      modelUsed: brief.modelUsed,
+      requestId: brief.requestId,
+      tokenUsage: brief.usage,
+      cost: brief.cost,
+      headline: brief.headline,
+      supportingText: brief.supportingText,
+      imagePrompt: brief.imagePrompt,
+      concept: brief.marketingConcept,
+      captions: brief.captions,
+      destinationUrls: brief.destinationUrls,
+    });
 
     for (const platform of PLATFORMS) {
       const content = generateCampaignContent({ game, platform, contentType, date: now });
@@ -57,18 +85,31 @@ async function main() {
   const { creatives, skippedCaptures } = await generateCreatives({
     tasks,
     outputDir: creativesDir,
+    cloudflareAiClient: cloudflareAi,
+    openRouterClient: openRouter,
     historyEntries: [],
   });
 
   const report = {
     timestamp: now.toISOString(),
-    mode: 'PREVIEW_V2_NO_PUBLISH',
+    mode: 'AUTHENTICATED_FINAL_PREVIEW_NO_PUBLISH',
     publishingDisabled: true,
-    openRouterAuthenticated: Boolean(openRouter),
-    openRouterRequestCount: openRouter ? openRouter.usage.requestCount : 0,
-    modelsUsed: openRouter ? openRouter.usage.modelsUsed : ['deterministic_local_v2'],
-    reportedApiCostUsd: openRouter ? openRouter.usage.totalCost : 0,
-    failedAiRequests: openRouter ? openRouter.failedRequests : [],
+    openRouter: {
+      authenticated: true,
+      requestCount: openRouter.usage.requestCount,
+      modelsUsed: openRouter.usage.modelsUsed,
+      reportedApiCostUsd: openRouter.usage.totalCost,
+      requests: openRouter.usage.requests,
+      failedRequests: openRouter.failedRequests,
+    },
+    cloudflareWorkersAi: {
+      authenticated: true,
+      model: cloudflareAi.usage.model,
+      imagesGenerated: cloudflareAi.usage.imagesGenerated,
+      neuronsUsed: cloudflareAi.usage.neuronsUsed,
+      dailyFreeAllowance: 10000,
+      remainingSafeCapNeurons: cloudflareAi.getRemainingNeurons(),
+    },
     briefs,
     totalRequestedImages: tasks.length,
     passedQaCount: creatives.length,
@@ -80,33 +121,39 @@ async function main() {
       creativeId: c.creativeId,
       concept: c.concept,
       templateId: c.templateId,
-      aiSource: c.aiSource,
-      modelUsed: c.modelUsed,
+      textModelUsed: c.textModelUsed,
+      imageModelUsed: c.imageModelUsed,
+      neuronsEstimated: c.neuronsEstimated,
+      rawArtworkPath: c.rawArtworkPath,
       dimensions: `${c.width}x${c.height}`,
       bytes: c.bytes,
       qaPassed: c.qa.passed,
+      visionReview: c.visionReview,
       filePath: path.relative(process.cwd(), c.filePath).replace(/\\/g, '/'),
     })),
   };
 
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(OUTPUT_DIR, 'preview-v2-report.json'), JSON.stringify(report, null, 2), 'utf8');
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'preview-report.json'), JSON.stringify(report, null, 2), 'utf8');
 
   const md = [
-    `## GamesToPlay Creative Engine V2 — 15-Image Preview Report`,
-    `- **Publishing:** Disabled (Preview Only)`,
-    `- **OpenRouter Authenticated:** ${report.openRouterAuthenticated}`,
-    `- **OpenRouter Request Count:** ${report.openRouterRequestCount} (Budget: 15/day)`,
-    `- **Models Used:** ${report.modelsUsed.join(', ') || 'deterministic_local_v2'}`,
-    `- **Reported API Cost:** $${report.reportedApiCostUsd}`,
+    `## GamesToPlay Final AI Marketing Preview (9 Images — Zero Publishing)`,
+    `- **Publishing:** Disabled (\`MARKETING_PUBLISHING_ENABLED=false\`)`,
+    `- **OpenRouter Models Used:** ${report.openRouter.modelsUsed.join(', ')}`,
+    `- **OpenRouter Requests:** ${report.openRouter.requestCount} (Cost: $${report.openRouter.reportedApiCostUsd})`,
+    `- **Cloudflare Workers AI Model:** \`${report.cloudflareWorkersAi.model}\``,
+    `- **Cloudflare Neurons Used:** ${report.cloudflareWorkersAi.neuronsUsed} / 10,000 daily free allowance`,
     `- **QA Passed:** ${report.passedQaCount} / ${report.totalRequestedImages}`,
     `- **QA Rejected:** ${report.rejectedQaCount}`,
     '',
-    '### Generated Creative Concepts (5 Games × 3 Platforms)',
-    ...briefs.map((b) => `- **${b.gameName}** (\`${b.concept}\`, source: \`${b.source}\`, model: \`${b.modelUsed}\`): "${b.headline}"${b.fallbackReason ? ` _(fallback: ${b.fallbackReason})_` : ''}`),
+    '### 3 Multi-Category Campaigns (Sudoku, Snake, Highway Racer)',
+    ...briefs.map(
+      (b) =>
+        `- **${b.gameName}** (${b.category}, \`${b.concept}\`, model: \`${b.modelUsed}\`, req: \`${b.requestId}\`): "${b.headline}"`
+    ),
   ].join('\n');
 
-  fs.writeFileSync(path.join(OUTPUT_DIR, 'preview-v2-report.md'), md, 'utf8');
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'preview-report.md'), md, 'utf8');
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`, 'utf8');
   }
@@ -118,6 +165,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Preview V2 failed:', err?.message || err);
+  console.error('Final Preview failed:', err?.message || err);
   process.exit(1);
 });

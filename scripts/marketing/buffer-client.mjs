@@ -61,16 +61,22 @@ export function validateTrustedUploadUrl(locationHeader, baseUrl = BUFFER_UPLOAD
 }
 
 export class BufferClient {
-  constructor(apiKey, { fetchImpl = globalThis.fetch } = {}) {
+  constructor(apiKey, { publishingEnabled = false, fetchImpl = globalThis.fetch } = {}) {
     if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
       throw new BufferApiError('Missing BUFFER_API_KEY', { code: 'MISSING_API_KEY' });
     }
     this.#apiKey = apiKey.trim();
+    this.#publishingEnabled = Boolean(publishingEnabled);
     this.#fetch = fetchImpl;
   }
 
   #apiKey;
+  #publishingEnabled;
   #fetch;
+
+  isPublishingEnabled() {
+    return this.#publishingEnabled;
+  }
 
   async graphql(query, variables = {}, { retryable = true, maxAttempts = 3 } = {}) {
     let lastError = null;
@@ -533,6 +539,12 @@ export class BufferClient {
    * NEVER retries automatically to prevent duplicate posts on ambiguous failures.
    */
   async createPost({ channelId, text, assets = [], metadata = undefined, mode = 'addToQueue', dueAt = undefined }) {
+    if (!this.#publishingEnabled) {
+      throw new BufferApiError(
+        'Buffer publishing lock active: MARKETING_PUBLISHING_ENABLED must be true to create Buffer posts.',
+        { code: 'PUBLISHING_LOCKED', retryable: false }
+      );
+    }
     const input = {
       channelId,
       text,

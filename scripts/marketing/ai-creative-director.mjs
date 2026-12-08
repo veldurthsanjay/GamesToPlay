@@ -109,11 +109,14 @@ function buildLocalFallbackBrief({ game, contentType, date, conceptIndex = 0, pi
   return {
     source: 'local_fallback',
     modelUsed: 'deterministic_local_v2',
+    requestId: null,
+    usage: null,
     cost: 0,
     marketingConcept: conceptMap[contentType] || MARKETING_CONCEPTS[conceptIndex % MARKETING_CONCEPTS.length],
     targetAudience: game.isTwoPlayer ? 'Friends & casual desktop/mobile players' : `${game.categoryLabel} players`,
     headline: clampText(ig.headline, 48, `Play ${game.name} Free`),
     supportingText: clampText(game.shortDescription, 96, `Instant ${game.categoryLabel} browser game with zero downloads.`),
+    imagePrompt: `Cinematic vibrant gaming illustration inspired by ${game.name} (${game.categoryLabel}), sleek dark midnight atmosphere with glowing neon lime and cyan lighting, crisp 3D depth, clean composition with clear breathing room, no text, no letters, no words, no watermarks.`,
     visualComposition: composition,
     colorPalette: palette,
     accentSvg: null,
@@ -154,11 +157,15 @@ export async function createGameCreativeBrief({
   contentType,
   date = new Date(),
   openRouterClient = null,
+  requireAi = true,
   conceptIndex = 0,
   pinterestBoards = [],
 }) {
   const fallback = buildLocalFallbackBrief({ game, contentType, date, conceptIndex, pinterestBoards });
   if (!openRouterClient) {
+    if (requireAi) {
+      throw new Error(`OpenRouter AI client is required for ${game.name} (hardcoded generic captions disabled).`);
+    }
     return fallback;
   }
 
@@ -168,10 +175,11 @@ export async function createGameCreativeBrief({
     'STRICT RULES:',
     '- Use ONLY facts provided about the game. NEVER invent scores, player counts, features, or fake reviews.',
     '- Keep headline punchy (<= 44 chars) and supportingText concise (<= 92 chars) so mobile posters never clip.',
-    '- Return valid JSON only with keys: marketingConcept, targetAudience, headline, supportingText, visualComposition, colorPalette {bg, surface, accent, accentText, secondary}, cta, accentSvg (optional small decorative <svg viewBox="0 0 120 120">...</svg> geometric shapes only, NO scripts/images/links), instagramCaption, facebookCaption, pinterestDescription, hashtags (array of 4-6 strings).',
-    '- Instagram caption must tell users to tap the link in bio to play at gamestoplay.online (do not include a raw URL in Instagram caption).',
+    '- Write "imagePrompt": a vivid, cinematic, game-specific FLUX.1 Schnell illustration prompt (150-350 chars) with NO embedded text, NO letters, NO words, and NO watermarks.',
+    '- Return valid JSON only with keys: marketingConcept, targetAudience, headline, supportingText, imagePrompt, visualComposition, colorPalette {bg, surface, accent, accentText, secondary}, cta, instagramCaption, facebookCaption, pinterestDescription, hashtags (array of 4-6 strings).',
+    '- Instagram caption must tell users to tap the link in bio to play at gamestoplay.online (no raw URL in Instagram caption).',
     '- Facebook caption must include the exact Facebook UTM URL provided.',
-    '- Pinterest description must be helpful and searchable without raw URL spam.',
+    '- Pinterest description must be helpful, engaging, and searchable without raw URL spam.',
   ].join('\n');
 
   const userPrompt = JSON.stringify({
@@ -196,7 +204,13 @@ export async function createGameCreativeBrief({
     const ai = aiRes.data || {};
 
     const palette = validatePalette(ai.colorPalette, conceptIndex);
-    const svgCheck = ai.accentSvg ? sanitizeSvg(ai.accentSvg) : { safe: false };
+
+    if (typeof ai.headline !== 'string' || !ai.headline.trim()) {
+      throw new Error('OpenRouter response missing required headline');
+    }
+    if (typeof ai.imagePrompt !== 'string' || ai.imagePrompt.trim().length < 30) {
+      throw new Error('OpenRouter response missing required imagePrompt');
+    }
 
     const fbCaption =
       typeof ai.facebookCaption === 'string' && ai.facebookCaption.includes(fallback.destinationUrls.facebook)
@@ -206,7 +220,7 @@ export async function createGameCreativeBrief({
     const igCaption =
       typeof ai.instagramCaption === 'string' && /bio|gamestoplay\.online/i.test(ai.instagramCaption)
         ? ai.instagramCaption.trim()
-        : fallback.captions.instagram;
+        : `${clampText(ai.instagramCaption, 260, fallback.captions.instagram)}\n\nTap the link in bio to play free at gamestoplay.online.`;
 
     const pinDesc =
       typeof ai.pinterestDescription === 'string' && ai.pinterestDescription.trim().length >= 40
@@ -217,14 +231,17 @@ export async function createGameCreativeBrief({
       ...fallback,
       source: 'openrouter_free',
       modelUsed: aiRes.modelUsed,
+      requestId: aiRes.requestId,
+      usage: aiRes.usage,
       cost: aiRes.cost || 0,
       marketingConcept: MARKETING_CONCEPTS.includes(ai.marketingConcept) ? ai.marketingConcept : fallback.marketingConcept,
       targetAudience: clampText(ai.targetAudience, 60, fallback.targetAudience),
       headline: clampText(ai.headline, 48, fallback.headline),
       supportingText: clampText(ai.supportingText, 96, fallback.supportingText),
+      imagePrompt: clampText(ai.imagePrompt, 600, fallback.imagePrompt),
       visualComposition: VISUAL_COMPOSITIONS.includes(ai.visualComposition) ? ai.visualComposition : fallback.visualComposition,
       colorPalette: palette,
-      accentSvg: svgCheck.safe ? svgCheck.svg : null,
+      accentSvg: null,
       cta: clampText(ai.cta, 32, fallback.cta),
       captions: {
         instagram: igCaption,
@@ -234,6 +251,9 @@ export async function createGameCreativeBrief({
       hashtags: Array.isArray(ai.hashtags) && ai.hashtags.length > 0 ? ai.hashtags.slice(0, 6) : fallback.hashtags,
     };
   } catch (err) {
+    if (requireAi) {
+      throw err;
+    }
     return {
       ...fallback,
       fallbackReason: err instanceof Error ? err.message : String(err),

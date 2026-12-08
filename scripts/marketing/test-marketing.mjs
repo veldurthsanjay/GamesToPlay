@@ -16,6 +16,7 @@ import {
 import { selectRotatedTemplate, TEMPLATE_STYLES } from './creative-generator.mjs';
 import { buildPlatformPostMetadata, ExecutionBlockedError, resolveExecutionMode } from './run-marketing.mjs';
 import { isStrictlyFreeModel, OpenRouterClient, OpenRouterError } from './openrouter-client.mjs';
+import { CloudflareAiClient, CloudflareAiError, estimateFluxSchnellNeurons } from './cloudflare-ai-client.mjs';
 import { sanitizeSvg } from './svg-sanitizer.mjs';
 import { validateCreativeQa } from './creative-qa.mjs';
 import { selectGameForCampaign } from './game-discovery.mjs';
@@ -141,10 +142,17 @@ await test('createPost never retries on ambiguous 500 and reconciles by unique c
     throw new Error('Unexpected query');
   };
 
-  const client = new BufferClient('key', { fetchImpl: mockFetch });
+  const client = new BufferClient('key', { publishingEnabled: true, fetchImpl: mockFetch });
   await assert.rejects(
     () => client.createPost({ channelId: 'ch1', text: 'Play 2048' }),
     (e) => e instanceof BufferApiError && e.ambiguous === true
+  );
+  assert.equal(createCalls, 1);
+
+  const lockedClient = new BufferClient('key', { fetchImpl: mockFetch });
+  await assert.rejects(
+    () => lockedClient.createPost({ channelId: 'ch1', text: 'Play 2048' }),
+    (e) => e instanceof BufferApiError && e.code === 'PUBLISHING_LOCKED'
   );
   assert.equal(createCalls, 1);
 
@@ -209,10 +217,11 @@ await test('resolveExecutionMode handles all 5 execution-mode combinations stric
   assert.equal(c1.mode, 'DRY_RUN');
   assert.equal(c1.canPublishLive, false);
 
-  // 2. dry_run=false, controlled_test=true, approved=true, recurring_enabled=false -> Controlled live publishing
+  // 2. dry_run=false, publishingEnabled=true, controlled_test=true, approved=true, recurring_enabled=false -> Controlled live publishing
   const c2 = resolveExecutionMode({
     eventName: 'workflow_dispatch',
     dryRun: false,
+    publishingEnabled: true,
     offlinePreview: false,
     controlledTestMode: true,
     controlledTestApproved: true,
@@ -221,12 +230,28 @@ await test('resolveExecutionMode handles all 5 execution-mode combinations stric
   assert.equal(c2.mode, 'LIVE_CONTROLLED_TEST');
   assert.equal(c2.canPublishLive, true);
 
+  // 2b. dry_run=false, publishingEnabled=false -> Block publishing
+  assert.throws(
+    () =>
+      resolveExecutionMode({
+        eventName: 'workflow_dispatch',
+        dryRun: false,
+        publishingEnabled: false,
+        offlinePreview: false,
+        controlledTestMode: true,
+        controlledTestApproved: true,
+        recurringEnabled: false,
+      }),
+    (e) => e instanceof ExecutionBlockedError && e.context?.mode === 'BLOCKED_PUBLISHING_DISABLED'
+  );
+
   // 3. dry_run=false, controlled_test=true, approved=false, recurring_enabled=false -> Block publishing
   assert.throws(
     () =>
       resolveExecutionMode({
         eventName: 'workflow_dispatch',
         dryRun: false,
+        publishingEnabled: true,
         offlinePreview: false,
         controlledTestMode: true,
         controlledTestApproved: false,
@@ -241,6 +266,7 @@ await test('resolveExecutionMode handles all 5 execution-mode combinations stric
       resolveExecutionMode({
         eventName: 'workflow_dispatch',
         dryRun: false,
+        publishingEnabled: true,
         offlinePreview: false,
         controlledTestMode: false,
         controlledTestApproved: false,
@@ -253,6 +279,7 @@ await test('resolveExecutionMode handles all 5 execution-mode combinations stric
   const c5 = resolveExecutionMode({
     eventName: 'workflow_dispatch',
     dryRun: false,
+    publishingEnabled: true,
     offlinePreview: false,
     controlledTestMode: false,
     controlledTestApproved: false,
@@ -537,6 +564,33 @@ await test('selectGameForCampaign avoids repeating typing games consecutively', 
     historyEntries,
   });
   assert.equal(picked.id, 'sudoku');
+});
+
+// 8. Cloudflare Workers AI neuron calculation, cap & image validation
+await test('CloudflareAiClient estimates neurons and enforces daily free cap', async () => {
+  assert.equal(estimateFluxSchnellNeurons({ tiles: 4, steps: 4 }), 172.8);
+
+  const jpegHeader = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(12_000, 1)]);
+  const mockFetch = async () =>
+    new Response(
+      JSON.stringify({ success: true, result: { image: jpegHeader.toString('base64') }, errors: [] }),
+      { status: 200 }
+    );
+
+  const cf = new CloudflareAiClient({
+    apiToken: 'cf-token',
+    accountId: 'cf-acc',
+    dailyNeuronCap: 200,
+    fetchImpl: mockFetch,
+  });
+  const res = await cf.generateArtwork({ prompt: 'Vibrant neon puzzle cube arena' });
+  assert.equal(res.ext, 'jpg');
+  assert.equal(cf.usage.neuronsUsed, 172.8);
+
+  await assert.rejects(
+    () => cf.generateArtwork({ prompt: 'Second image exceeding 200 neuron cap' }),
+    (e) => e instanceof CloudflareAiError && e.code === 'NEURON_BUDGET_EXHAUSTED'
+  );
 });
 
 console.log(`\nALL ${passed} MARKETING TESTS PASSED.`);

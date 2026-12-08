@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { renderGameVectorArtwork } from './artwork-extractor.mjs';
 import { validateCreativeQa } from './creative-qa.mjs';
 
 export const PLATFORM_DIMENSIONS = {
@@ -161,7 +160,7 @@ class HeadlessRenderer {
       frameId: frameTree.frame.id,
       html,
     });
-    await sleep(220);
+    await sleep(300);
 
     const domRes = await this.send('Runtime.evaluate', {
       expression: `(() => {
@@ -182,8 +181,10 @@ class HeadlessRenderer {
           }
         }
 
-        const svgCount = document.querySelectorAll('.artwork-stage svg').length;
-        if (svgCount === 0) reasons.push('missing_vector_artwork');
+        const artImg = document.querySelector('.artwork-stage img');
+        if (!artImg || !artImg.complete || artImg.naturalWidth < 256) {
+          reasons.push('missing_or_unloaded_ai_artwork');
+        }
 
         return { ok: reasons.length === 0, reasons };
       })()`,
@@ -230,18 +231,14 @@ function getConceptLabel(concept) {
   return map[concept] || 'Free Browser Game';
 }
 
-function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
+function buildNativePlatformHtml({ game, platform, brief, artworkDataUri }) {
   const { width, height } = PLATFORM_DIMENSIONS[platform];
   const pal = brief.colorPalette;
   const conceptLabel = getConceptLabel(brief.marketingConcept);
   const ctaText = platform === 'instagram' ? `${brief.cta} · Link in Bio` : `${brief.cta}`;
-  const accentDecor = brief.accentSvg
-    ? `<div class="ai-accent" aria-hidden="true">${brief.accentSvg}</div>`
-    : '';
   const badges = [conceptLabel, game.categoryLabel, 'Free · No Sign-Up'];
 
   if (platform === 'facebook') {
-    // 1200x630 Native Landscape Split Poster
     return `<!doctype html>
 <html>
 <head><meta charset="utf-8" />
@@ -257,23 +254,22 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
     display: flex; flex-direction: column; justify-content: space-between;
     padding: 34px 44px; position: relative;
   }
-  .ai-accent { position: absolute; right: 24px; bottom: 20px; width: 92px; height: 92px; opacity: 0.22; pointer-events: none; }
   .brand-row { display: flex; align-items: center; justify-content: space-between; }
   .brand-pill { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; letter-spacing: -0.02em; }
   .logo-box { width: 38px; height: 38px; border-radius: 10px; background: ${pal.surface}; border: 2px solid ${pal.accent}; display: flex; align-items: center; justify-content: center; color: ${pal.accent}; font-size: 18px; }
   .domain-tag { font-family: ui-monospace, Menlo, monospace; font-size: 17px; font-weight: 700; color: ${pal.accent}; background: ${pal.surface}; border: 1px solid ${pal.accent}55; padding: 7px 15px; border-radius: 999px; }
-  .split { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 34px; align-items: center; flex: 1; margin: 18px 0; }
+  .split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 34px; align-items: center; flex: 1; margin: 18px 0; }
   .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   .badge { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 5px 11px; border-radius: 7px; background: ${pal.surface}; border: 1px solid #334155; color: #CBD5E1; }
   .badge.primary { background: ${pal.accent}22; border-color: ${pal.accent}; color: ${pal.accent}; }
   .game-kicker { font-size: 15px; font-weight: 700; color: ${pal.secondary}; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
   .headline { font-size: 38px; line-height: 1.2; font-weight: 800; letter-spacing: -0.025em; color: #FFFFFF; }
   .supporting { margin-top: 12px; font-size: 18px; line-height: 1.4; color: #CBD5E1; }
-  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}44; border-radius: 22px; padding: 14px; height: 356px; box-shadow: 0 22px 46px rgba(0,0,0,0.45); overflow: hidden; }
+  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}44; border-radius: 22px; padding: 10px; height: 356px; box-shadow: 0 22px 46px rgba(0,0,0,0.45); overflow: hidden; }
+  .artwork-stage img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; display: block; }
   .cta-bar { display: flex; align-items: center; justify-content: space-between; background: ${pal.accent}; color: ${pal.accentText}; border-radius: 14px; padding: 13px 24px; font-weight: 800; font-size: 20px; }
 </style></head>
 <body>
-  ${accentDecor}
   <div class="brand-row">
     <div class="brand-pill"><div class="logo-box">&#9654;</div><span>GamesToPlay</span></div>
     <div class="domain-tag">gamestoplay.online</div>
@@ -285,14 +281,13 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
       <h1 class="headline">${escapeHtml(brief.headline)}</h1>
       <p class="supporting">${escapeHtml(brief.supportingText)}</p>
     </div>
-    <div class="artwork-stage">${vectorSvg}</div>
+    <div class="artwork-stage"><img src="${artworkDataUri}" alt="${escapeHtml(game.name)} promotional artwork" /></div>
   </div>
   <div class="cta-bar"><span>${escapeHtml(ctaText)}</span><span>gamestoplay.online &#8594;</span></div>
 </body></html>`;
   }
 
   if (platform === 'pinterest') {
-    // 1000x1500 Tall Editorial Pin Poster
     return `<!doctype html>
 <html>
 <head><meta charset="utf-8" />
@@ -308,7 +303,6 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
     display: flex; flex-direction: column; justify-content: space-between;
     padding: 52px 52px; position: relative;
   }
-  .ai-accent { position: absolute; right: 34px; top: 130px; width: 110px; height: 110px; opacity: 0.24; pointer-events: none; }
   .brand-row { display: flex; align-items: center; justify-content: space-between; }
   .brand-pill { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 28px; }
   .logo-box { width: 48px; height: 48px; border-radius: 13px; background: ${pal.surface}; border: 2px solid ${pal.accent}; display: flex; align-items: center; justify-content: center; color: ${pal.accent}; font-size: 22px; }
@@ -321,11 +315,11 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
   .game-kicker { font-size: 21px; font-weight: 800; color: ${pal.secondary}; text-transform: uppercase; letter-spacing: 0.08em; }
   .headline { font-size: 52px; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; color: #FFFFFF; }
   .supporting { font-size: 24px; line-height: 1.42; color: #CBD5E1; }
-  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}48; border-radius: 26px; padding: 18px; height: 520px; box-shadow: 0 28px 56px rgba(0,0,0,0.48); overflow: hidden; }
+  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}48; border-radius: 26px; padding: 12px; height: 530px; box-shadow: 0 28px 56px rgba(0,0,0,0.48); overflow: hidden; }
+  .artwork-stage img { width: 100%; height: 100%; object-fit: cover; border-radius: 18px; display: block; }
   .cta-bar { display: flex; align-items: center; justify-content: space-between; background: ${pal.accent}; color: ${pal.accentText}; border-radius: 18px; padding: 22px 30px; font-weight: 800; font-size: 27px; }
 </style></head>
 <body>
-  ${accentDecor}
   <div class="brand-row">
     <div class="brand-pill"><div class="logo-box">&#9654;</div><span>GamesToPlay</span></div>
     <div class="domain-tag">gamestoplay.online</div>
@@ -334,14 +328,13 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
     <div class="badges">${badges.map((b, i) => `<span class="badge ${i === 0 ? 'primary' : ''}">${escapeHtml(b)}</span>`).join('')}</div>
     <div class="game-kicker">${escapeHtml(game.name)}</div>
     <h1 class="headline">${escapeHtml(brief.headline)}</h1>
-    <div class="artwork-stage">${vectorSvg}</div>
+    <div class="artwork-stage"><img src="${artworkDataUri}" alt="${escapeHtml(game.name)} promotional artwork" /></div>
     <p class="supporting">${escapeHtml(brief.supportingText)}</p>
   </div>
   <div class="cta-bar"><span>${escapeHtml(ctaText)}</span><span>&#8594;</span></div>
 </body></html>`;
   }
 
-  // Instagram 1080x1350 Portrait Hero Composition
   return `<!doctype html>
 <html>
 <head><meta charset="utf-8" />
@@ -357,7 +350,6 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
     display: flex; flex-direction: column; justify-content: space-between;
     padding: 50px 52px; position: relative;
   }
-  .ai-accent { position: absolute; right: 38px; top: 125px; width: 108px; height: 108px; opacity: 0.24; pointer-events: none; }
   .brand-row { display: flex; align-items: center; justify-content: space-between; }
   .brand-pill { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 28px; }
   .logo-box { width: 46px; height: 46px; border-radius: 12px; background: ${pal.surface}; border: 2px solid ${pal.accent}; display: flex; align-items: center; justify-content: center; color: ${pal.accent}; font-size: 22px; }
@@ -370,11 +362,11 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
   .game-kicker { font-size: 20px; font-weight: 800; color: ${pal.secondary}; text-transform: uppercase; letter-spacing: 0.08em; }
   .headline { font-size: 50px; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; color: #FFFFFF; }
   .supporting { font-size: 23px; line-height: 1.4; color: #CBD5E1; }
-  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}48; border-radius: 26px; padding: 16px; height: 470px; box-shadow: 0 26px 52px rgba(0,0,0,0.48); overflow: hidden; }
+  .artwork-stage { background: ${pal.surface}; border: 2px solid ${pal.accent}48; border-radius: 26px; padding: 12px; height: 475px; box-shadow: 0 26px 52px rgba(0,0,0,0.48); overflow: hidden; }
+  .artwork-stage img { width: 100%; height: 100%; object-fit: cover; border-radius: 18px; display: block; }
   .cta-bar { display: flex; align-items: center; justify-content: space-between; background: ${pal.accent}; color: ${pal.accentText}; border-radius: 18px; padding: 20px 28px; font-weight: 800; font-size: 26px; }
 </style></head>
 <body>
-  ${accentDecor}
   <div class="brand-row">
     <div class="brand-pill"><div class="logo-box">&#9654;</div><span>GamesToPlay</span></div>
     <div class="domain-tag">gamestoplay.online</div>
@@ -383,7 +375,7 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
     <div class="badges">${badges.map((b, i) => `<span class="badge ${i === 0 ? 'primary' : ''}">${escapeHtml(b)}</span>`).join('')}</div>
     <div class="game-kicker">${escapeHtml(game.name)}</div>
     <h1 class="headline">${escapeHtml(brief.headline)}</h1>
-    <div class="artwork-stage">${vectorSvg}</div>
+    <div class="artwork-stage"><img src="${artworkDataUri}" alt="${escapeHtml(game.name)} promotional artwork" /></div>
     <p class="supporting">${escapeHtml(brief.supportingText)}</p>
   </div>
   <div class="cta-bar"><span>${escapeHtml(ctaText)}</span><span>&#8594;</span></div>
@@ -391,19 +383,25 @@ function buildNativePlatformHtml({ game, platform, brief, vectorSvg }) {
 }
 
 /**
- * Generates V2 AI-directed vector promotional creatives and validates every output
- * through automated QA (dimensions, clipping, contrast, branding, UTM URLs).
+ * Generates final branded promotional PNGs using native Cloudflare Workers AI artwork,
+ * validates via DOM/PNG QA + optional free multimodal vision review, and saves raw AI artwork.
  */
 export async function generateCreatives({
   tasks,
   outputDir,
+  cloudflareAiClient = null,
+  openRouterClient = null,
   historyEntries = [],
 }) {
   fs.mkdirSync(outputDir, { recursive: true });
+  const rawDir = path.join(path.dirname(outputDir), 'raw-artwork');
+  fs.mkdirSync(rawDir, { recursive: true });
+
   const renderer = new HeadlessRenderer();
   await renderer.start();
 
-  const svgCache = new Map();
+  const artworkCache = new Map();
+  const failedArtwork = new Map();
   const creatives = [];
   const skippedCaptures = [];
 
@@ -411,34 +409,62 @@ export async function generateCreatives({
     for (let i = 0; i < tasks.length; i++) {
       const { game, platform, content, brief } = tasks[i];
 
-      let vectorSvg = svgCache.get(game.id);
-      if (!vectorSvg) {
-        vectorSvg = await renderGameVectorArtwork(game.id, game.name);
-        svgCache.set(game.id, vectorSvg);
+      if (failedArtwork.has(game.id)) {
+        skippedCaptures.push({ platform, gameId: game.id, reason: failedArtwork.get(game.id) });
+        continue;
+      }
+
+      let artwork = artworkCache.get(game.id);
+      if (!artwork) {
+        if (!cloudflareAiClient) {
+          const reason = 'Cloudflare Workers AI client missing (raw screenshots & SVG fallbacks disabled)';
+          failedArtwork.set(game.id, reason);
+          skippedCaptures.push({ platform, gameId: game.id, reason });
+          continue;
+        }
+        try {
+          const cfRes = await cloudflareAiClient.generateArtwork({
+            prompt: brief.imagePrompt,
+            steps: 4,
+          });
+          const rawFilename = `${game.slug}_flux-1-schnell.${cfRes.ext}`;
+          const rawPath = path.join(rawDir, rawFilename);
+          fs.writeFileSync(rawPath, cfRes.buffer);
+
+          artwork = {
+            dataUri: `data:${cfRes.mime};base64,${cfRes.buffer.toString('base64')}`,
+            model: cfRes.model,
+            neuronsEstimated: cfRes.neuronsEstimated,
+            rawPath: path.relative(process.cwd(), rawPath).replace(/\\/g, '/'),
+            bytes: cfRes.bytes,
+          };
+          artworkCache.set(game.id, artwork);
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err);
+          failedArtwork.set(game.id, reason);
+          skippedCaptures.push({ platform, gameId: game.id, reason });
+          continue;
+        }
       }
 
       const template = selectRotatedTemplate({ platform, historyEntries, stepIndex: i });
-      const activeBrief = brief || {
-        marketingConcept: 'game_discovery',
-        headline: content.headline,
-        supportingText: game.shortDescription,
-        colorPalette: template,
-        accentSvg: null,
-        cta: content.cta,
-      };
-
-      const html = buildNativePlatformHtml({ game, platform, brief: activeBrief, vectorSvg });
+      const html = buildNativePlatformHtml({
+        game,
+        platform,
+        brief,
+        artworkDataUri: artwork.dataUri,
+      });
       const dims = PLATFORM_DIMENSIONS[platform];
       const { pngBuffer, domMetrics } = await renderer.renderAndValidateHtml(html, dims.width, dims.height, game.name);
 
-      const creativeId = `${content.campaignId}_${activeBrief.marketingConcept}_${template.id}`;
+      const creativeId = `${content.campaignId}_${brief.marketingConcept}_${template.id}`;
       const qa = validateCreativeQa({
         pngBuffer,
         expectedDimensions: dims,
         domMetrics,
         game,
         platform,
-        brief: activeBrief,
+        brief,
         captionText: content.text,
         destinationUrl: content.destinationUrl,
         creativeId,
@@ -455,6 +481,24 @@ export async function generateCreatives({
         continue;
       }
 
+      let visionReview = { reviewed: false, reason: 'not_configured' };
+      if (openRouterClient && platform === 'instagram') {
+        visionReview = await openRouterClient.reviewImageWithFreeVision({
+          pngBuffer,
+          gameName: game.name,
+          headline: brief.headline,
+        });
+        if (visionReview.reviewed && visionReview.approved === false) {
+          skippedCaptures.push({
+            platform,
+            gameId: game.id,
+            creativeId,
+            reason: `VISION_QA_REJECTED: ${(visionReview.issues || []).join('; ')}`,
+          });
+          continue;
+        }
+      }
+
       const filename = `${creativeId}.png`;
       const filePath = path.join(outputDir, filename);
       fs.writeFileSync(filePath, pngBuffer);
@@ -464,15 +508,19 @@ export async function generateCreatives({
         gameId: game.id,
         creativeId,
         templateId: template.id,
-        concept: activeBrief.marketingConcept,
-        aiSource: activeBrief.source || 'local_fallback',
-        modelUsed: activeBrief.modelUsed || 'deterministic_local_v2',
+        concept: brief.marketingConcept,
+        aiSource: brief.source,
+        textModelUsed: brief.modelUsed,
+        imageModelUsed: artwork.model,
+        neuronsEstimated: artwork.neuronsEstimated,
+        rawArtworkPath: artwork.rawPath,
         filename,
         filePath,
         width: dims.width,
         height: dims.height,
         bytes: pngBuffer.length,
         qa,
+        visionReview,
         buffer: pngBuffer,
       });
     }
