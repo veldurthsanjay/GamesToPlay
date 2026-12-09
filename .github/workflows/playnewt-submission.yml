@@ -1,0 +1,56 @@
+name: PlayNewt submissions
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview only
+        type: boolean
+        default: true
+      daily_limit:
+        description: Local daily cap (1–3)
+        type: number
+        default: 3
+
+concurrency:
+  group: playnewt-submission
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: inputs.dry_run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --legacy-peer-deps
+      - run: node scripts/playnewt-submit.mjs
+        env:
+          PLAYNEWT_DAILY_LIMIT: ${{ inputs.daily_limit }}
+
+  submit:
+    if: ${{ !inputs.dry_run && vars.PLAYNEWT_ENABLED == 'true' && github.ref_name == github.event.repository.default_branch }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --legacy-peer-deps
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/playnewt-submit.mjs --live
+        env:
+          PLAYNEWT_ENABLED: ${{ vars.PLAYNEWT_ENABLED }}
+          PLAYNEWT_PERSIST_GIT: 'true'
+          PLAYNEWT_DAILY_LIMIT: ${{ inputs.daily_limit }}
