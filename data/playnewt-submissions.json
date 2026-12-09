@@ -1,0 +1,16 @@
+{
+  "verified": [
+    {
+      "slug": "mental-math",
+      "note": "GamesToPlay’s 60-second arithmetic sprint. Choose a single operation or mix addition, subtraction, multiplication and division, then answer as many equations as you can before time runs out. Correct answers build a streak. Desktop, tablet and phone support keyboard or the on-screen numeric pad."
+    },
+    {
+      "slug": "number-typing-test",
+      "note": "GamesToPlay’s timed numeric data-entry practice. Choose integers, decimals or mixed numbers and a 30-, 60- or 120-second round. Enter the highlighted number, then press Enter or Space to advance. Results report speed and accuracy. Use a keyboard, NumPad or the on-screen keypad."
+    }
+  ],
+  "history": [
+    {"slug":"mental-math","at":"2026-12-09","state":"pending","id":1023},
+    {"slug":"number-typing-test","at":"2026-12-09","state":"pending","id":1024}
+  ]
+}
