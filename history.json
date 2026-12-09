@@ -1,19 +1,164 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T14:27:32.447Z",
+  "updatedAt": "2026-12-09T15:47:56.319Z",
   "pinterestBoard": {
     "boardServiceId": "263742190617426967",
     "boardId": "6b16934eab59367380120117",
     "name": "gamestoplaysonline",
     "channelId": "6b167f9b5ead0a865d425181",
-    "verifiedAt": "2026-12-07T14:20:16.085Z"
+    "verifiedAt": "2026-12-09T15:47:12.865Z"
   },
   "aiUsage": {
-    "date": "2026-12-07",
-    "requestCount": 16,
+    "date": "2026-12-09",
+    "requestCount": 1,
     "totalCost": 0,
-    "modelsUsed": []
+    "modelsUsed": [],
+    "requests": []
   },
+  "cfAiUsage": {
+    "date": "2026-12-09",
+    "imagesGenerated": 3,
+    "textRequests": 6,
+    "neuronsUsed": 836.59,
+    "model": "@cf/black-forest-labs/flux-1-schnell",
+    "requests": [
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 6830,
+        "neuronsEstimated": 93.56,
+        "usage": {
+          "prompt_tokens": 567,
+          "completion_tokens": 383,
+          "total_tokens": 950,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 93.5610122680664
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 584,
+        "neuronsEstimated": 10.68,
+        "usage": {
+          "prompt_tokens": 270,
+          "completion_tokens": 17,
+          "total_tokens": 287,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 10.681961059570312
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 6643,
+        "neuronsEstimated": 98.56,
+        "usage": {
+          "prompt_tokens": 547,
+          "completion_tokens": 410,
+          "total_tokens": 957,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 98.55740356445312
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 827,
+        "neuronsEstimated": 15.18,
+        "usage": {
+          "prompt_tokens": 285,
+          "completion_tokens": 37,
+          "total_tokens": 322,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 15.178083419799805
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 5702,
+        "neuronsEstimated": 89.34,
+        "usage": {
+          "prompt_tokens": 547,
+          "completion_tokens": 365,
+          "total_tokens": 912,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 89.34115600585938
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 956,
+        "neuronsEstimated": 10.87,
+        "usage": {
+          "prompt_tokens": 277,
+          "completion_tokens": 17,
+          "total_tokens": 294,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 10.868635177612305
+        }
+      },
+      {
+        "type": "image",
+        "model": "@cf/black-forest-labs/flux-1-schnell",
+        "status": 200,
+        "durationMs": 1677,
+        "neuronsEstimated": 172.8,
+        "bytes": 662902
+      },
+      {
+        "type": "image",
+        "model": "@cf/black-forest-labs/flux-1-schnell",
+        "status": 200,
+        "durationMs": 1451,
+        "neuronsEstimated": 172.8,
+        "bytes": 329011
+      },
+      {
+        "type": "image",
+        "model": "@cf/black-forest-labs/flux-1-schnell",
+        "status": 200,
+        "durationMs": 1562,
+        "neuronsEstimated": 172.8,
+        "bytes": 560766
+      }
+    ]
+  },
+  "circuitBreakers": {
+    "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
+      "failures": 0,
+      "openUntilMs": 0,
+      "lastSuccessAt": "2026-12-09T15:47:35.531Z",
+      "lastError": null
+    },
+    "cf:@cf/black-forest-labs/flux-1-schnell": {
+      "failures": 0,
+      "openUntilMs": 0,
+      "lastSuccessAt": "2026-12-09T15:47:52.585Z",
+      "lastError": null
+    }
+  },
+  "approvedQueue": [],
   "entries": [
     {
       "gameId": "typing-speed-test",
@@ -146,6 +291,39 @@
       "bufferPostId": "6b16c25447b9bc0d1dc87203",
       "status": "scheduled",
       "createdAt": "2026-12-07T14:27:32.447Z"
+    },
+    {
+      "gameId": "word-scramble",
+      "platform": "instagram",
+      "creativeId": "word-scramble-game_instagram_20261209_premium_gaming_ad_neon-arcade",
+      "captionHash": "d5d622dd48e772c9",
+      "utmContent": "word-scramble-game_instagram_20261209",
+      "scheduledDate": "2026-12-10T04:59:00.000Z",
+      "bufferPostId": "6b19782a02596107882f155b",
+      "status": "scheduled",
+      "createdAt": "2026-12-09T15:47:54.476Z"
+    },
+    {
+      "gameId": "block-puzzle",
+      "platform": "facebook",
+      "creativeId": "block-puzzle_facebook_20261209_brain_teaser_challenge_cyber-challenge",
+      "captionHash": "d244f9a77236759d",
+      "utmContent": "block-puzzle_facebook_20261209",
+      "scheduledDate": "2026-12-10T03:41:00.000Z",
+      "bufferPostId": "6b19782b820c19283406fed9",
+      "status": "scheduled",
+      "createdAt": "2026-12-09T15:47:55.381Z"
+    },
+    {
+      "gameId": "nonogram",
+      "platform": "pinterest",
+      "creativeId": "nonogram_pinterest_20261209_arcade_illustration_neon-arcade",
+      "captionHash": "82349a2bea95fd28",
+      "utmContent": "nonogram_pinterest_20261209",
+      "scheduledDate": "2026-12-10T15:05:00.000Z",
+      "bufferPostId": "6b19782c02596107882f1c04",
+      "status": "scheduled",
+      "createdAt": "2026-12-09T15:47:56.319Z"
     }
   ]
 }
