@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Lightbulb, RotateCcw, Shuffle, SkipForward } from 'lucide-react';
 import { WORDS_4, WORDS_5, WORDS_6, HARD_TYPING_WORDS } from '../../data/dictionary/words';
+import {
+  WORD_SCRAMBLE_CATEGORIES,
+  WordScrambleCategoryId,
+  getThemedWordPool,
+} from '../../data/dictionary/word-scramble-themes';
 import { usePlatform } from '../../context/PlatformContext';
 import { soundFX } from '../../lib/audio/sound';
 import { createDailyRng, getUtcDateKey, parseChallengeParams, pickSeeded, shuffleSeeded } from '../../lib/daily/seed';
@@ -9,10 +14,25 @@ import { createDailyRng, getUtcDateKey, parseChallengeParams, pickSeeded, shuffl
 type Difficulty = 'Easy' | 'Medium' | 'Hard';
 type PlayMode = 'Timed' | 'Untimed' | 'Daily';
 
-function getPool(diff: Difficulty): string[] {
+function getClassicPool(diff: Difficulty): string[] {
   if (diff === 'Easy') return [...WORDS_4.slice(0, 120), ...WORDS_5.slice(0, 120)];
   if (diff === 'Medium') return WORDS_6.slice(0, 220);
   return HARD_TYPING_WORDS.map((w) => w.toUpperCase()).filter((w) => w.length >= 7 && w.length <= 10);
+}
+
+function getPool(diff: Difficulty, category: WordScrambleCategoryId): string[] {
+  if (category === 'all') {
+    const merged = new Set<string>([...getClassicPool(diff), ...getThemedWordPool('all', diff)]);
+    return Array.from(merged);
+  }
+  return getThemedWordPool(category, diff);
+}
+
+function pickNextWord(pool: string[], excludeWord?: string): string {
+  if (pool.length <= 1) return pool[0] || 'PUZZLE';
+  const candidates = excludeWord ? pool.filter((w) => w !== excludeWord) : pool;
+  const source = candidates.length > 0 ? candidates : pool;
+  return source[Math.floor(Math.random() * source.length)];
 }
 
 function scrambleWord(word: string, rng: () => number): string[] {
@@ -33,6 +53,7 @@ export const WordScramble: React.FC = () => {
 
   const [playMode, setPlayMode] = useState<PlayMode>(initialDaily ? 'Daily' : 'Timed');
   const [difficulty, setDifficulty] = useState<Difficulty>('Easy');
+  const [category, setCategory] = useState<WordScrambleCategoryId>('all');
   const [dailyQueue, setDailyQueue] = useState<string[]>([]);
   const [dailyIdx, setDailyIdx] = useState(0);
   const [target, setTarget] = useState('');
@@ -45,7 +66,17 @@ export const WordScramble: React.FC = () => {
   const [status, setStatus] = useState<'playing' | 'finished'>('playing');
   const [feedback, setFeedback] = useState<string>('');
 
-  const modeKey = playMode === 'Daily' ? `Daily ${getUtcDateKey()}` : `${playMode} ${difficulty}`;
+  const activeCategoryLabel = useMemo(() => {
+    if (category === 'all') return 'All Categories';
+    return WORD_SCRAMBLE_CATEGORIES.find((c) => c.id === category)?.label || 'All Categories';
+  }, [category]);
+
+  const modeKey =
+    playMode === 'Daily'
+      ? `Daily ${getUtcDateKey()}`
+      : category === 'all'
+        ? `${playMode} ${difficulty}`
+        : `${playMode} ${difficulty} · ${activeCategoryLabel}`;
   const best = getBestScore('word-scramble', modeKey);
 
   const loadWord = useCallback((word: string, rng: () => number = Math.random) => {
@@ -58,9 +89,10 @@ export const WordScramble: React.FC = () => {
   }, []);
 
   const initSession = useCallback(
-    (nextMode = playMode, nextDiff = difficulty) => {
+    (nextMode = playMode, nextDiff = difficulty, nextCat = category) => {
       setPlayMode(nextMode);
       setDifficulty(nextDiff);
+      setCategory(nextCat);
       setScore(0);
       setSolved(0);
       setTimeLeft(90);
@@ -78,16 +110,16 @@ export const WordScramble: React.FC = () => {
         setDailyIdx(0);
         loadWord(picked[0], rng);
       } else {
-        const pool = getPool(nextDiff);
-        const w = pool[Math.floor(Math.random() * pool.length)];
+        const pool = getPool(nextDiff, nextCat);
+        const w = pickNextWord(pool);
         loadWord(w);
       }
     },
-    [playMode, difficulty, loadWord]
+    [playMode, difficulty, category, loadWord]
   );
 
   useEffect(() => {
-    initSession(initialDaily ? 'Daily' : 'Timed', 'Easy');
+    initSession(initialDaily ? 'Daily' : 'Timed', 'Easy', 'all');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -113,13 +145,13 @@ export const WordScramble: React.FC = () => {
     if (playMode === 'Timed' && status === 'finished' && score > 0) {
       recordGameResult({
         gameId: 'word-scramble',
-        mode: `Timed ${difficulty}`,
+        mode: modeKey,
         score,
         unit: 'pts',
         durationSec: 90,
       });
     }
-  }, [playMode, status, score, difficulty, recordGameResult]);
+  }, [playMode, status, score, modeKey, recordGameResult]);
 
   const currentAnswer = answerIds
     .map((id) => tiles.find((t) => t.id === id)?.ch ?? '')
@@ -151,12 +183,12 @@ export const WordScramble: React.FC = () => {
         setDailyIdx(nextIdx);
         setTimeout(() => loadWord(dailyQueue[nextIdx]), 420);
       } else {
-        const pool = getPool(difficulty);
-        const nextWord = pool[Math.floor(Math.random() * pool.length)];
+        const pool = getPool(difficulty, category);
+        const nextWord = pickNextWord(pool, target);
         setTimeout(() => loadWord(nextWord), 380);
       }
     },
-    [score, solved, playMode, dailyIdx, dailyQueue, difficulty, loadWord, recordGameResult]
+    [score, solved, playMode, dailyIdx, dailyQueue, difficulty, category, target, loadWord, recordGameResult]
   );
 
   const pickTile = useCallback(
@@ -260,8 +292,8 @@ export const WordScramble: React.FC = () => {
       setDailyIdx(nextIdx);
       loadWord(dailyQueue[nextIdx]);
     } else {
-      const pool = getPool(difficulty);
-      loadWord(pool[Math.floor(Math.random() * pool.length)]);
+      const pool = getPool(difficulty, category);
+      loadWord(pickNextWord(pool, target));
     }
   };
 
@@ -313,7 +345,7 @@ export const WordScramble: React.FC = () => {
               <button
                 key={d}
                 type="button"
-                onClick={() => initSession(playMode, d)}
+                onClick={() => initSession(playMode, d, category)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium ${
                   difficulty === d ? 'bg-[var(--bg-surface)] text-[var(--accent)]' : 'text-[var(--text-muted)]'
                 }`}
@@ -324,6 +356,36 @@ export const WordScramble: React.FC = () => {
           </div>
         )}
       </div>
+
+      {playMode !== 'Daily' && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Word category">
+          <button
+            type="button"
+            onClick={() => initSession(playMode, difficulty, 'all')}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+              category === 'all'
+                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            All Categories
+          </button>
+          {WORD_SCRAMBLE_CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => initSession(playMode, difficulty, c.id)}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                category === c.id
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {c.shortLabel}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 font-mono text-sm tabular-nums">
         <div className="flex items-center gap-5">
@@ -342,6 +404,7 @@ export const WordScramble: React.FC = () => {
       {status === 'playing' ? (
         <div className="flex flex-col items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-main)] p-6 text-center sm:p-8">
           <p className="text-xs text-[var(--text-muted)]">
+            {playMode !== 'Daily' && category !== 'all' ? `${activeCategoryLabel} · ` : ''}
             Tap letter tiles or type directly on your keyboard ({target.length} letters)
           </p>
 

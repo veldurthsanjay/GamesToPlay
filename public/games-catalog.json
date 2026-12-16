@@ -14,12 +14,12 @@
     "llmsTxtUrl": "https://gamestoplay.online/llms.txt"
   },
   "stats": {
-    "totalPublishedGames": 113,
+    "totalPublishedGames": 114,
     "totalIndexableCollections": 45,
     "verifiedOfflineGames": 20,
     "localTwoPlayerGames": 11,
     "dailyChallengeGames": 9,
-    "canonicalSitemapUrls": 166
+    "canonicalSitemapUrls": 167
   },
   "collections": [
     {
@@ -30,7 +30,7 @@
       "h1": "All Free Online Browser Games",
       "description": "Browse free online browser games with no downloads or login. Filter by keyboard, touch, quick, daily, or 2-player modes and play instantly.",
       "intro": "Explore the complete GamesToPlay library of instant browser games. Search by title or filter by controls, session length, and two-player support with zero downloads or sign-ups.",
-      "gameCount": 113,
+      "gameCount": 114,
       "recommendedGameIds": [
         "typing-speed-test",
         "2048",
@@ -648,7 +648,7 @@
       "h1": "Free Online Quiz & Trivia Games",
       "description": "Test your knowledge across 5 fast online trivia games: World Capitals Quiz, Flag Matcher, Science Trivia, History Timeline, and General Knowledge Quiz.",
       "intro": "Challenge your geography, world flags, science facts, historical chronology, and general trivia knowledge with instant score summaries.",
-      "gameCount": 5,
+      "gameCount": 6,
       "recommendedGameIds": [
         "world-capitals-quiz",
         "flag-matcher",
@@ -6372,6 +6372,70 @@
         {
           "question": "How many countries are in the World Capitals Quiz?",
           "answer": "Over 60 verified countries spanning all inhabited continents with fresh shuffles each session."
+        }
+      ]
+    },
+    {
+      "id": "us-states-and-capitals-quiz",
+      "slug": "us-states-and-capitals-quiz",
+      "name": "US States & Capitals Quiz",
+      "url": "https://gamestoplay.online/games/us-states-and-capitals-quiz",
+      "category": "Quiz & Trivia Games",
+      "categoryUrl": "https://gamestoplay.online/quiz-games",
+      "shortDescription": "Test your knowledge of all 50 US states and their capitals in State-to-Capital, Capital-to-State, or Mixed multiple-choice rounds.",
+      "metaDescription": "Play a free US States & Capitals Quiz covering all 50 states. Switch between State-to-Capital, Capital-to-State, and Mixed modes with streak bonuses.",
+      "primaryKeyword": "us states and capitals quiz",
+      "keywords": [
+        "us states and capitals quiz",
+        "50 states and capitals game",
+        "us state capitals trivia",
+        "state capitals multiple choice quiz"
+      ],
+      "supportedControls": [
+        "Keyboard",
+        "Mouse",
+        "Touch"
+      ],
+      "supportedDevices": [
+        "Desktop",
+        "Tablet",
+        "Mobile"
+      ],
+      "keyboardRecommended": false,
+      "playerModes": [
+        "Single Player"
+      ],
+      "playerCountMin": 1,
+      "playerCountMax": 1,
+      "estimatedDuration": "1–2 minutes",
+      "difficulty": "Adaptive (Beginner to Advanced)",
+      "ageSuitability": "All Ages (Family-Safe)",
+      "childDirected": true,
+      "offlineReady": false,
+      "dailyEligible": false,
+      "quickGame": true,
+      "scoreUnit": "pts",
+      "difficultyModes": [
+        "State to Capital (15 Qs)",
+        "Capital to State (15 Qs)",
+        "Mixed (15 Qs)",
+        "State to Capital (50 Qs)"
+      ],
+      "howToPlay": [
+        "Choose State to Capital, Capital to State, or Mixed question direction, and select a 15-question sprint or all 50 states.",
+        "Select the matching state or capital city from four multiple-choice options.",
+        "Build consecutive answer streaks to earn bonus points and beat your personal best."
+      ],
+      "desktopControls": "Click an answer choice or press keys 1–4 on your keyboard.",
+      "mobileControls": "Tap your chosen state or capital city.",
+      "faqs": [
+        {
+          "question": "Does the US States & Capitals Quiz include all 50 states?",
+          "answer": "Yes, every round draws from all 50 US states and their official capital cities, and you can play a full 50-question round."
+        },
+        {
+          "question": "Can I practice both state-to-capital and capital-to-state questions?",
+          "answer": "Yes, you can switch anytime between State to Capital, Capital to State, and Mixed modes."
         }
       ]
     },

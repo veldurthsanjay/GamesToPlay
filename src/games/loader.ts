@@ -126,6 +126,7 @@ export const GAME_COMPONENTS: Record<string, LazyGame> = {
 
   // === Pack 12: Quiz & Trivia (5) ===
   'world-capitals-quiz': lazyNamed(() => import('./packs/quizPack'), 'WorldCapitalsQuiz'),
+  'us-states-and-capitals-quiz': lazy(() => import('./quiz/USStatesCapitalsQuiz')),
   'science-trivia': lazyNamed(() => import('./packs/quizPack'), 'ScienceTrivia'),
   'flag-matcher': lazyNamed(() => import('./packs/quizPack'), 'FlagMatcher'),
   'history-timeline': lazyNamed(() => import('./packs/quizPack'), 'HistoryTimeline'),

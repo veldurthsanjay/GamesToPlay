@@ -942,6 +942,7 @@ const GENRE_CATEGORY_PAGES: CategoryDefinition[] = [
     isPrimary: false,
     curatedGameIds: [
       'world-capitals-quiz',
+      'us-states-and-capitals-quiz',
       'science-trivia',
       'flag-matcher',
       'history-timeline',

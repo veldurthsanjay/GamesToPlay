@@ -2174,7 +2174,51 @@ const RAW_SPECS: CompactGameSpec[] = [
     faqs: [
       { question: 'How many countries are in the World Capitals Quiz?', answer: 'Over 60 verified countries spanning all inhabited continents with fresh shuffles each session.' },
     ],
-    relatedGameIds: ['flag-matcher', 'history-timeline', 'science-trivia', 'general-knowledge-quiz'],
+    relatedGameIds: ['us-states-and-capitals-quiz', 'flag-matcher', 'history-timeline', 'science-trivia'],
+  },
+  {
+    id: 'us-states-and-capitals-quiz',
+    name: 'US States & Capitals Quiz',
+    category: 'quiz',
+    categorySlug: 'quiz-games',
+    categoryLabel: 'Quiz & Trivia',
+    tags: ['quiz', 'trivia', 'educational', 'students', 'classroom', 'adults', 'party'],
+    shortDescription: 'Test your knowledge of all 50 US states and their capitals in State-to-Capital, Capital-to-State, or Mixed multiple-choice rounds.',
+    difficultyModes: ['State to Capital (15 Qs)', 'Capital to State (15 Qs)', 'Mixed (15 Qs)', 'State to Capital (50 Qs)'],
+    supportedControls: ['Keyboard', 'Mouse', 'Touch'],
+    featured: true,
+    quickGame: true,
+    difficultyLevel: 'medium',
+    scoreUnit: 'pts',
+    primaryKeyword: 'us states and capitals quiz',
+    secondaryKeywords: ['50 states and capitals game', 'us state capitals trivia', 'state capitals multiple choice quiz'],
+    h1: 'US States & Capitals Quiz - All 50 States',
+    seoTitle: 'US States & Capitals Quiz Online - Free 50 States Trivia | GamesToPlay',
+    metaDescription: 'Play a free US States & Capitals Quiz covering all 50 states. Switch between State-to-Capital, Capital-to-State, and Mixed modes with streak bonuses.',
+    intro: 'Master all 50 US states and their official capital cities with bidirectional multiple-choice questions, instant feedback, and consecutive streak bonuses.',
+    howToPlay: [
+      'Choose State to Capital, Capital to State, or Mixed question direction, and select a 15-question sprint or all 50 states.',
+      'Select the matching state or capital city from four multiple-choice options.',
+      'Build consecutive answer streaks to earn bonus points and beat your personal best.',
+    ],
+    desktopControls: 'Click an answer choice or press keys 1–4 on your keyboard.',
+    mobileControls: 'Tap your chosen state or capital city.',
+    rulesAndScoring: 'Each correct answer awards 100 base points plus a +25 point bonus per consecutive streak.',
+    tips: [
+      'Watch commonly confused capitals such as Albany (New York), Sacramento (California), Tallahassee (Florida), and Harrisburg (Pennsylvania).',
+      'Start with 15-question rounds to warm up, then switch to All 50 States in Mixed mode for a full mastery test.',
+    ],
+    faqs: [
+      {
+        question: 'Does the US States & Capitals Quiz include all 50 states?',
+        answer: 'Yes, every round draws from all 50 US states and their official capital cities, and you can play a full 50-question round.',
+      },
+      {
+        question: 'Can I practice both state-to-capital and capital-to-state questions?',
+        answer: 'Yes, you can switch anytime between State to Capital, Capital to State, and Mixed modes.',
+      },
+    ],
+    relatedGameIds: ['world-capitals-quiz', 'flag-matcher', 'history-timeline', 'general-knowledge-quiz'],
   },
   {
     id: 'science-trivia',
@@ -2306,7 +2350,7 @@ const RAW_SPECS: CompactGameSpec[] = [
     faqs: [
       { question: 'Can I replay General Knowledge Quiz with new questions?', answer: 'Yesquestions shuffle from a large multi-topic bank so repeat rounds stay fresh.' },
     ],
-    relatedGameIds: ['world-capitals-quiz', 'science-trivia', 'history-timeline', 'flag-matcher'],
+    relatedGameIds: ['world-capitals-quiz', 'us-states-and-capitals-quiz', 'science-trivia', 'history-timeline'],
   },
 
   // =========================================================================

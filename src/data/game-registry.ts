@@ -104,7 +104,7 @@ const CORE_GAME_REGISTRY: GameDefinition[] = [
       title: 'Typing Speed Test (1, 5 & 10 Minute WPM Test) | GamesToPlay',
       metaDescription: 'Take a free 1 minute, 5 minute, or 10 minute typing test online. Measure net WPM, accuracy, and consistency across words, paragraphs, punctuation, and numbers.',
       h1: 'Typing Speed Test Online',
-      canonicalUrl: `${SITE_URL}/typing-test`,
+      canonicalUrl: `${SITE_URL}/games/typing-test`,
       intro: 'Benchmark your real typing speed with standard net WPM, raw WPM, characters per minute, accuracy, and a second-by-second performance graph.',
       howToPlay: [
         'Select a test duration (15s, 30s, 1 min, 2 min, 3 min, 5 min, or 10 min) and choose Word, Paragraph, Punctuation, or Numbers mode.',
@@ -153,7 +153,7 @@ const CORE_GAME_REGISTRY: GameDefinition[] = [
       title: 'Number Typing Test - 10-Key Numeric Speed Practice | GamesToPlay',
       metaDescription: 'Improve 10-key numeric keypad speed and data-entry accuracy. Practice integers, decimals, and timed sequences with live CPM and KPH metrics.',
       h1: 'Number Typing & 10-Key Test',
-      canonicalUrl: `${SITE_URL}/number-typing-test`,
+      canonicalUrl: `${SITE_URL}/games/number-typing-test`,
       intro: 'Train numeric keypad muscle memory and top-row number accuracy with timed integer, decimal, and formatted data-entry sequences.',
       howToPlay: [
         'Choose Integer, Decimal, or Mixed mode and pick a 30s, 60s, or 120s timer.',
@@ -206,7 +206,7 @@ const CORE_GAME_REGISTRY: GameDefinition[] = [
       title: 'Coding Typing Test & Speed Practice - JS, Python, TS | GamesToPlay',
       metaDescription: 'Take a free coding typing speed test with JavaScript typing practice and real syntax in TypeScript, Python, Java, C#, HTML, CSS, and SQL.',
       h1: 'Coding Typing Test',
-      canonicalUrl: `${SITE_URL}/coding-typing-test`,
+      canonicalUrl: `${SITE_URL}/games/coding-typing-test`,
       intro: 'Build fluency with brackets, semicolons, operators, and indentation by typing clean, original code snippets in eight popular languages.',
       howToPlay: [
         'Pick one of the eight supported languages from the selector bar.',
@@ -345,7 +345,7 @@ const CORE_GAME_REGISTRY: GameDefinition[] = [
       title: 'Spacebar Counter & Click Speed Test (5s–60s) | GamesToPlay',
       metaDescription: 'Test your spacebar click speed in 5, 10, 15, 30, and 60-second challenges. Counts genuine distinct presses without key-repeat cheating.',
       h1: 'Spacebar Counter & Speed Test',
-      canonicalUrl: `${SITE_URL}/spacebar-counter`,
+      canonicalUrl: `${SITE_URL}/games/spacebar-counter`,
       intro: 'Measure distinct spacebar presses per second with built-in key-repeat protection so holding down the key never inflates your score.',
       howToPlay: [
         'Choose your test duration (5s, 10s, 15s, 30s, or 60s).',
@@ -1050,7 +1050,7 @@ const CORE_GAME_REGISTRY: GameDefinition[] = [
       title: 'Word Scramble Game Online - Free Word Jumble | GamesToPlay',
       metaDescription: 'Play Word Scramble online free with no sign-up. Unscramble jumbled letters by tapping tiles or typing, with hints, Timed Sprint, Zen, and Daily modes.',
       h1: 'Word Scramble Game Online',
-      canonicalUrl: `${SITE_URL}/word-scramble-game`,
+      canonicalUrl: `${SITE_URL}/games/word-scramble-game`,
       intro: 'Unravel jumbled letter tiles into real English words across timed sprints, relaxed practice, or a 5-word daily challenge.',
       howToPlay: [
         'Choose Timed 90s Sprint, Untimed Practice, or today’s 5-word Daily Challenge.',

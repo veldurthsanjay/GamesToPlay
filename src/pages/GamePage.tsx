@@ -33,11 +33,12 @@ export const GamePage: React.FC = () => {
   const jsonLd = useMemo(() => {
     if (!game) return undefined;
     const geo = getGameMetadataSummary(game);
+    const canonicalUrl = `${SITE_URL}${getGamePath(game)}`;
     const schemas: Record<string, unknown>[] = [
       {
         '@type': 'VideoGame',
         name: game.name,
-        url: game.seo.canonicalUrl,
+        url: canonicalUrl,
         description: game.seo.metaDescription,
         genre: game.categoryLabel,
         inLanguage: 'en',
@@ -82,7 +83,7 @@ export const GamePage: React.FC = () => {
             '@type': 'ListItem',
             position: 3,
             name: game.name,
-            item: game.seo.canonicalUrl,
+            item: canonicalUrl,
           },
         ],
       },

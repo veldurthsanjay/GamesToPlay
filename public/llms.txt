@@ -1,10 +1,10 @@
 # GamesToPlay
 
-> Free instant HTML5 browser gaming platform at https://gamestoplay.online offering 113 playable games across 45 curated collections with zero downloads, zero registration, and local on-device score storage.
+> Free instant HTML5 browser gaming platform at https://gamestoplay.online offering 114 playable games across 45 curated collections with zero downloads, zero registration, and local on-device score storage.
 
 ## Platform Facts
 - **Official URL**: https://gamestoplay.online/
-- **Playable Library**: 113 original browser games (no placeholders, no external embeds)
+- **Playable Library**: 114 original browser games (no placeholders, no external embeds)
 - **Cost & Access**: 100% free, instant play in browser, no downloads, no plugins, no login required
 - **Supported Devices**: Desktop, Chromebook, Tablet, and Mobile (Keyboard, Mouse, and Touch controls)
 - **Offline Play**: 20 Service-Worker-verified offline games at https://gamestoplay.online/offline-games
@@ -13,7 +13,7 @@
 - **Privacy & Safety**: Scores, favourites, and streaks stay in local browser storage; zero keystroke logging; no chat rooms; separate opt-in analytics and advertising consent; advertising disabled by default and suppressed on child-directed pages and automated crawlers
 
 ## Direct Answers to Common Player Questions
-- **Where to play free online games without downloading or signing up**: [https://gamestoplay.online/games](https://gamestoplay.online/games) (113 instant HTML5 games)
+- **Where to play free online games without downloading or signing up**: [https://gamestoplay.online/games](https://gamestoplay.online/games) (114 instant HTML5 games)
 - **Featured & classic browser games to play right now**: [https://gamestoplay.online/popular-games](https://gamestoplay.online/popular-games) (24 curated classics including 2048, Sudoku, Typing Speed Test, Solitaire, Minesweeper, Cricket Batting, Highway Racer)
 - **Games to play when bored**: [https://gamestoplay.online/games-when-bored](https://gamestoplay.online/games-when-bored) or one-click [https://gamestoplay.online/random-game](https://gamestoplay.online/random-game)
 - **Two-player games on one computer**: [https://gamestoplay.online/2-player-games](https://gamestoplay.online/2-player-games) (Sumo Tap Battle, Quick Draw Duel, Retro Pong, Connect Four, Checkers, Tic Tac Toe, Reversi, Gomoku, Mancala, Dots & Boxes)
@@ -29,7 +29,7 @@
 - [Brain Training & Cognitive Games](https://gamestoplay.online/brain-games): Work out visual recall, numerical agility, pattern recognition, and deductive logic in distraction-free daily and endless browser rounds. (10 games)
 - [Casual Browser Games](https://gamestoplay.online/casual-games): Approachable, satisfying casual browser games you can understand in five seconds and enjoy at your own pace on desktop or mobile. (16 games)
 - [Word & Spelling Games](https://gamestoplay.online/word-games): Crack daily five-letter clues, unscramble jumbled letters, hunt hidden grids, chain vocabulary, and sharpen spelling right in your browser. (10 games)
-- [All Games](https://gamestoplay.online/games): 113 games — Browse free online browser games with no downloads or login. Filter by keyboard, touch, quick, daily, or 2-player modes and play instantly.
+- [All Games](https://gamestoplay.online/games): 114 games — Browse free online browser games with no downloads or login. Filter by keyboard, touch, quick, daily, or 2-player modes and play instantly.
 - [Popular & Best Games](https://gamestoplay.online/popular-games): 24 games — Play 24 curated browser classics and flagship games: 2048, Snake, Typing Speed Test, Sudoku, Solitaire, Minesweeper, Cricket Batting, and Highway Racer.
 - [New Games](https://gamestoplay.online/new-games): 18 games — Discover 18 newly released free browser games including Drift Circuit, Super Over Cricket, City Builder Mini, Pixel Art Studio, and Gravity Flip Run.
 - [Fun & Lighthearted Games](https://gamestoplay.online/fun-games): 16 games — Jump into 16 upbeat, funny, and lighthearted browser games including Fruit Slice, Sumo Tap Battle, Whack-a-Mole, Flappy Glider, and Balloon Pop.
@@ -47,7 +47,7 @@
 - [Strategy & Simulation Games](https://gamestoplay.online/strategy-games): 9 games — Plan defenses, grow virtual cities, run tycoon stands, and outthink AI in 9 free browser strategy and simulation games including Tower Defense and Battleship.
 - [Math & Arithmetic Games](https://gamestoplay.online/math-games): 6 games — Practice fast arithmetic, multiplication tables, fractions, prime numbers, and equation building with 6 free online math games for students and adults.
 - [Educational & Classroom Games](https://gamestoplay.online/educational-games): 14 games — Play 14 classroom-safe educational games with zero login: Geography Quizzes, Science Trivia, Math Drills, Spelling, Touch Typing, and Coding Syntax.
-- [Quiz & Trivia Games](https://gamestoplay.online/quiz-games): 5 games — Test your knowledge across 5 fast online trivia games: World Capitals Quiz, Flag Matcher, Science Trivia, History Timeline, and General Knowledge Quiz.
+- [Quiz & Trivia Games](https://gamestoplay.online/quiz-games): 6 games — Test your knowledge across 5 fast online trivia games: World Capitals Quiz, Flag Matcher, Science Trivia, History Timeline, and General Knowledge Quiz.
 - [Drawing & Coloring Games](https://gamestoplay.online/drawing-games): 6 games — Create pixel sprites, freehand sketches, symmetrical mandalas, color-by-number art, and kaleidoscope designs right in your browserno downloads.
 
 ## Flagship Games
