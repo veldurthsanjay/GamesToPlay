@@ -1,146 +1,146 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T20:23:45.303Z",
+  "updatedAt": "2026-12-23T19:55:08.021Z",
   "pinterestBoard": {
     "boardServiceId": "263742190617426967",
     "boardId": "6b16934eab59367380120117",
     "name": "gamestoplaysonline",
     "channelId": "6b167f9b5ead0a865d425181",
-    "verifiedAt": "2026-12-22T20:22:47.506Z"
+    "verifiedAt": "2026-12-23T19:54:35.605Z"
   },
   "aiUsage": {
-    "date": "2026-12-22",
-    "requestCount": 1,
+    "date": "2026-12-23",
+    "requestCount": 0,
     "totalCost": 0,
     "modelsUsed": [],
     "requests": []
   },
   "cfAiUsage": {
-    "date": "2026-12-22",
+    "date": "2026-12-23",
     "imagesGenerated": 3,
     "textRequests": 6,
-    "neuronsUsed": 822.45,
+    "neuronsUsed": 817.93,
     "model": "@cf/black-forest-labs/flux-1-schnell",
     "requests": [
       {
         "type": "text",
         "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
         "status": 200,
-        "durationMs": 9263,
-        "neuronsEstimated": 92.73,
-        "usage": {
-          "prompt_tokens": 559,
-          "completion_tokens": 380,
-          "total_tokens": 939,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "neurons": 92.7332534790039
-        }
-      },
-      {
-        "type": "text",
-        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        "status": 200,
-        "durationMs": 496,
-        "neuronsEstimated": 10.44,
-        "usage": {
-          "prompt_tokens": 261,
-          "completion_tokens": 17,
-          "total_tokens": 278,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "neurons": 10.4419527053833
-        }
-      },
-      {
-        "type": "text",
-        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        "status": 200,
-        "durationMs": 6754,
-        "neuronsEstimated": 91.4,
-        "usage": {
-          "prompt_tokens": 555,
-          "completion_tokens": 374,
-          "total_tokens": 929,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "neurons": 91.39775085449219
-        }
-      },
-      {
-        "type": "text",
-        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        "status": 200,
-        "durationMs": 1106,
-        "neuronsEstimated": 16.8,
-        "usage": {
-          "prompt_tokens": 269,
-          "completion_tokens": 47,
-          "total_tokens": 316,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "neurons": 16.799453735351562
-        }
-      },
-      {
-        "type": "text",
-        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        "status": 200,
-        "durationMs": 14221,
-        "neuronsEstimated": 82.77,
+        "durationMs": 4871,
+        "neuronsEstimated": 85.02,
         "usage": {
           "prompt_tokens": 554,
-          "completion_tokens": 332,
-          "total_tokens": 886,
+          "completion_tokens": 343,
+          "total_tokens": 897,
           "prompt_tokens_details": {
             "cached_tokens": 0
           },
-          "neurons": 82.76925659179688
+          "neurons": 85.0221176147461
         }
       },
       {
         "type": "text",
         "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
         "status": 200,
-        "durationMs": 523,
-        "neuronsEstimated": 9.91,
+        "durationMs": 701,
+        "neuronsEstimated": 10.12,
         "usage": {
-          "prompt_tokens": 241,
+          "prompt_tokens": 249,
           "completion_tokens": 17,
-          "total_tokens": 258,
+          "total_tokens": 266,
           "prompt_tokens_details": {
             "cached_tokens": 0
           },
-          "neurons": 9.908598899841309
+          "neurons": 10.121940612792969
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 5488,
+        "neuronsEstimated": 89.19,
+        "usage": {
+          "prompt_tokens": 549,
+          "completion_tokens": 364,
+          "total_tokens": 913,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 89.18968963623047
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 441,
+        "neuronsEstimated": 10.68,
+        "usage": {
+          "prompt_tokens": 270,
+          "completion_tokens": 17,
+          "total_tokens": 287,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 10.681961059570312
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 5129,
+        "neuronsEstimated": 89.72,
+        "usage": {
+          "prompt_tokens": 546,
+          "completion_tokens": 367,
+          "total_tokens": 913,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 89.72410583496094
+        }
+      },
+      {
+        "type": "text",
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "status": 200,
+        "durationMs": 961,
+        "neuronsEstimated": 14.8,
+        "usage": {
+          "prompt_tokens": 263,
+          "completion_tokens": 38,
+          "total_tokens": 301,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 14.796199798583984
         }
       },
       {
         "type": "image",
         "model": "@cf/black-forest-labs/flux-1-schnell",
         "status": 200,
-        "durationMs": 1969,
+        "durationMs": 5766,
         "neuronsEstimated": 172.8,
-        "bytes": 524115
+        "bytes": 508358
       },
       {
         "type": "image",
         "model": "@cf/black-forest-labs/flux-1-schnell",
         "status": 200,
-        "durationMs": 3799,
+        "durationMs": 1681,
         "neuronsEstimated": 172.8,
-        "bytes": 600066
+        "bytes": 240094
       },
       {
         "type": "image",
         "model": "@cf/black-forest-labs/flux-1-schnell",
         "status": 200,
-        "durationMs": 2386,
+        "durationMs": 1498,
         "neuronsEstimated": 172.8,
-        "bytes": 234549
+        "bytes": 391746
       }
     ]
   },
@@ -148,13 +148,13 @@
     "cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
       "failures": 0,
       "openUntilMs": 0,
-      "lastSuccessAt": "2026-12-22T20:23:20.905Z",
+      "lastSuccessAt": "2026-12-23T19:54:54.211Z",
       "lastError": null
     },
     "cf:@cf/black-forest-labs/flux-1-schnell": {
       "failures": 0,
       "openUntilMs": 0,
-      "lastSuccessAt": "2026-12-22T20:23:41.079Z",
+      "lastSuccessAt": "2026-12-23T19:55:05.307Z",
       "lastError": null
     }
   },
@@ -555,6 +555,28 @@
       "bufferPostId": "6b2adc5197b6cc5521582f95",
       "status": "scheduled",
       "createdAt": "2026-12-22T20:23:45.303Z"
+    },
+    {
+      "gameId": "nonogram",
+      "platform": "facebook",
+      "creativeId": "nonogram_facebook_20261223_brain_teaser_challenge_cyber-challenge",
+      "captionHash": "39906b3a525b17e8",
+      "utmContent": "nonogram_facebook_20261223",
+      "scheduledDate": "2026-12-24T03:41:00.000Z",
+      "bufferPostId": "6b2c271a19ced2050a69b56d",
+      "status": "scheduled",
+      "createdAt": "2026-12-23T19:55:06.893Z"
+    },
+    {
+      "gameId": "color-flood",
+      "platform": "pinterest",
+      "creativeId": "color-flood_pinterest_20261223_arcade_illustration_daily-spotlight",
+      "captionHash": "8c18ec4a4d2ca1e9",
+      "utmContent": "color-flood_pinterest_20261223",
+      "scheduledDate": "2027-01-01T10:53:00.000Z",
+      "bufferPostId": "6b2c271b19ced2050a69b570",
+      "status": "scheduled",
+      "createdAt": "2026-12-23T19:55:08.021Z"
     }
   ]
 }
